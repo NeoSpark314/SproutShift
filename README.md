@@ -1,19 +1,19 @@
 # Sprout Shift
 
-An AI-generated test puzzle game inspired by the Game Boy classic **Kwirk**, built for desktop and mobile web browsers with procedural 2.5D Canvas graphics, Web Audio sound effects, 20 solver-verified levels, and a built-in level editor.
+An AI-generated test puzzle game inspired by the Game Boy classic **Kwirk**.
 
-## Development
+Guide your sprouts to the exit stairs across 20 compact puzzles by pushing multi-tile blocks into water pits, spinning interlocking turnstiles, and coordinating two characters. Includes procedural 2.5D graphics, Web Audio sound effects, unlimited undo, and a built-in level editor with a solver.
+
+## Controls
+- **Mobile**: Swipe to move (tap another sprout to switch), tap **↶** / **↺** to undo or reset
+- **Desktop**: `Arrow Keys` or `WASD` to move, `Z` to undo, `R` to reset, `Tab` / `Space` to switch sprouts
+
+## Run Locally
 
 ```bash
 npm install
-npm run dev      # Start local dev server
-npm test         # Run engine tests and verify all levels
-npm run build    # Build static site into dist/
+npm run dev
 ```
-
-## GitHub Pages
-
-Push to `main` and enable **Settings → Pages → Source: GitHub Actions** to deploy automatically via `.github/workflows/deploy.yml`.
 
 ## License
 
