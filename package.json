@@ -1,6 +1,7 @@
 {
   "name": "sprout-shift",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Sprout Shift — A tactile 2.5D web puzzle game inspired by Kwirk",
