@@ -11,7 +11,7 @@ A tactile, procedurally rendered **2.5D top-down web puzzle game** inspired by t
 - **Desktop & Mobile Friendly**:
   - Keyboard (`Arrow Keys` / `WASD`, `Z`/`U`/`Backspace` Undo, `R` Reset, `Tab`/`Space` Switch)
   - Smooth **continuous drag-stepping swipe controls** (flick for 1 tile, hold-and-drag to glide along corridors and corners) + thumb-zone Undo/Reset bar.
-- **24 Handcrafted, Solver-Verified Campaign Levels** across 4 procedural color themes (*Sunlit Courtyard*, *Mossy Cloister*, *Brass Foundry*, *Twilight Terrace*).
+- **20 Handcrafted, Solver-Verified Campaign Levels** across 4 procedural color themes (*Sunlit Courtyard*, *Mossy Cloister*, *Brass Foundry*, *Twilight Terrace*).
 - **Map Design & Iteration Toolchain**:
   - Human-readable, Git-friendly **ASCII + JSON** level format (`src/levels/world*.ts`).
   - **Automated CLI BFS Solver (`npm run validate-levels`)**: Guarantees solvability, exact optimal `par`, and catches unused blocks/turnstiles.

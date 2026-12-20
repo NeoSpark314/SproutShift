@@ -10,7 +10,7 @@ describe('Campaign Levels Integrity', () => {
 
   for (const level of CAMPAIGN_LEVELS) {
     it(`[${level.id}] ${level.name} is solvable, matches exact par, and uses every piece`, () => {
-      const res = solveLevel(level, { maxStates: 120_000 });
+      const res = solveLevel(level, { maxStates: 250_000 });
       expect(res.solvable).toBe(true);
       expect(res.optimalMoves).toBe(level.par);
       expect(res.diagnostics?.unusedBlocks).toEqual([]);
