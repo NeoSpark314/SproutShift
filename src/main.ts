@@ -4,6 +4,7 @@ import { CAMPAIGN_LEVELS } from './levels/index.ts';
 import { decodeLevelFromHash } from './storage/share.ts';
 import { EditorView } from './ui/editorView.ts';
 import { GameView } from './ui/gameView.ts';
+import { MenuView } from './ui/menuView.ts';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -12,21 +13,37 @@ if (!app) {
 
 let activeView: { destroy(): void } | null = null;
 
-function mountGame(sharedLevel?: LevelDef | null): void {
+function mountMenu(openLevels = false): void {
+  activeView?.destroy();
+  activeView = new MenuView(
+    app!,
+    {
+      onPlayLevel: (level) => mountGame(level, false),
+      onOpenEditor: (level) => mountEditor(level),
+    },
+    openLevels,
+  );
+}
+
+function mountGame(level: LevelDef, isCustom = false): void {
   activeView?.destroy();
   activeView = new GameView(
     app!,
     {
-      onOpenEditor: (level) => mountEditor(level),
+      onOpenMenu: (openLevels = false) => mountMenu(openLevels),
     },
-    sharedLevel,
+    level,
+    isCustom,
   );
 }
 
 function mountEditor(initialLevel: LevelDef): void {
   activeView?.destroy();
   activeView = new EditorView(app!, initialLevel, {
-    onBackToGame: (levelToPlay) => mountGame(levelToPlay),
+    onBackToGame: (levelToPlay) => {
+      if (levelToPlay) mountGame(levelToPlay, true);
+      else mountMenu(false);
+    },
   });
 }
 
@@ -37,13 +54,17 @@ function bootFromLocation(): void {
     return;
   }
   const shared = decodeLevelFromHash(hash);
-  mountGame(shared);
+  if (shared) {
+    mountGame(shared, true);
+    return;
+  }
+  mountMenu(false);
 }
 
 window.addEventListener('hashchange', () => {
   const shared = decodeLevelFromHash(window.location.hash);
   if (shared) {
-    mountGame(shared);
+    mountGame(shared, true);
   }
 });
 

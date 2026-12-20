@@ -136,7 +136,7 @@ export class EditorView {
       <div class="app-shell">
         <header class="top-bar">
           <div class="brand-group">
-            <button class="btn" data-ref="backBtn">← Play</button>
+            <button class="btn" data-ref="backBtn">← Menu</button>
             <input class="editor-input" data-ref="nameInput" type="text" maxlength="32" style="width:155px;" placeholder="Level name" />
             <select class="editor-input" data-ref="worldSelect">${worldOpts}</select>
           </div>
