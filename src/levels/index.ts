@@ -1,4 +1,8 @@
 import { LevelDef } from '../engine/types.ts';
+import { WORLD_1_LEVELS } from './world1.ts';
+import { WORLD_2_LEVELS } from './world2.ts';
+import { WORLD_3_LEVELS } from './world3.ts';
+import { WORLD_4_LEVELS } from './world4.ts';
 
 export interface WorldInfo {
   readonly id: number;
@@ -35,18 +39,10 @@ export const WORLDS: readonly WorldInfo[] = [
 ];
 
 export const CAMPAIGN_LEVELS: readonly LevelDef[] = [
-  {
-    id: 'w1-01-first-bridge',
-    world: 1,
-    name: 'First Bridge',
-    subtitle: 'Push the block into the water to cross.',
-    par: 6,
-    grid: [
-      '#########',
-      '#1.A.~.E#',
-      '#########',
-    ],
-  },
+  ...WORLD_1_LEVELS,
+  ...WORLD_2_LEVELS,
+  ...WORLD_3_LEVELS,
+  ...WORLD_4_LEVELS,
 ];
 
 export function getWorldInfo(worldId: number): WorldInfo {
