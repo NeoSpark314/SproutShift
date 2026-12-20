@@ -1,0 +1,21 @@
+{
+  "name": "sprout-shift",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sprout Shift — A tactile 2.5D web puzzle game inspired by Kwirk",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate-levels": "tsx scripts/validate-levels.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^3.0.4"
+  }
+}

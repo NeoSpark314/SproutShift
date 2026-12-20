@@ -1,4 +1,4 @@
-# Kwirk-Inspired Web Puzzle Game — Design & Implementation Plan
+# Sprout Shift — Design & Implementation Plan
 
 A tactile, procedurally rendered web puzzle game inspired by the Game Boy classic **Kwirk** (*Puzzle Boy*), engineered for smooth desktop and mobile play, effortless level iteration, and zero-friction GitHub Pages deployment.
 
