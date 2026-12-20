@@ -39,9 +39,15 @@ interface DroppingBlockAnim {
 }
 
 interface TurnstileAnim {
-  fromAngleOffset: number; // radians to animate back to 0
+  fromAngleOffset: number;
   start: number;
   duration: number;
+}
+
+interface DepthRenderItem {
+  sortY: number;
+  tie: number;
+  draw: () => void;
 }
 
 export interface BoardMetrics {
@@ -163,19 +169,18 @@ export class GameRenderer {
   }
 
   private computeMetrics(state: GameState): BoardMetrics {
-    const padX = Math.max(16, this.cssWidth * 0.045);
-    const padY = Math.max(22, this.cssHeight * 0.05);
+    const padX = Math.max(14, this.cssWidth * 0.045);
+    const padY = Math.max(66, this.cssHeight * 0.11);
     const availW = Math.max(64, this.cssWidth - padX * 2);
     const availH = Math.max(64, this.cssHeight - padY * 2);
 
-    // Account for ~0.24 tile extra top extrusion space
     const tileSize = Math.floor(
-      Math.min(availW / state.width, availH / (state.height + 0.35), 76),
+      Math.min(availW / state.width, availH / (state.height + 0.35), 78),
     );
     const clampedTile = Math.max(20, tileSize);
     const boardW = clampedTile * state.width;
     const boardH = clampedTile * state.height;
-    const depth = Math.max(4, Math.round(clampedTile * 0.2));
+    const depth = Math.max(4, Math.round(clampedTile * 0.19));
     const offsetX = Math.round((this.cssWidth - boardW) * 0.5);
     const offsetY = Math.round((this.cssHeight - boardH) * 0.5 + depth * 0.35);
 
@@ -216,7 +221,7 @@ export class GameRenderer {
             from: ev.from,
             to: ev.to,
             start: now,
-            duration: dist > 1 ? 145 : 105,
+            duration: dist > 1 ? 150 : 110,
           });
           break;
         }
@@ -251,7 +256,11 @@ export class GameRenderer {
           });
           for (const c of ev.cells) {
             const px = this.cellCenterPx(c);
-            this.particles.spawnSplash(px.x, px.y, this.theme.pitShimmer.replace(/[\d.]+\)$/, '0.9)'));
+            this.particles.spawnSplash(
+              px.x,
+              px.y,
+              this.theme.pitShimmer.replace(/[\d.]+\)$/, '0.9)'),
+            );
           }
           break;
         }
@@ -267,13 +276,13 @@ export class GameRenderer {
         }
         case 'player_exit': {
           const px = this.cellCenterPx(ev.pos);
-          this.particles.spawnCelebrate(px.x, px.y, 18);
+          this.particles.spawnCelebrate(px.x, px.y, 20);
           break;
         }
         case 'level_won': {
           const cx = this.metrics.offsetX + this.metrics.boardW * 0.5;
           const cy = this.metrics.offsetY + this.metrics.boardH * 0.45;
-          this.particles.spawnCelebrate(cx, cy, 36);
+          this.particles.spawnCelebrate(cx, cy, 40);
           break;
         }
         default:
@@ -313,41 +322,675 @@ export class GameRenderer {
     roundedRectPath(
       ctx,
       m.offsetX - 6,
-      m.offsetY + 6,
+      m.offsetY - m.depth * 0.55,
       m.boardW + 12,
-      m.boardH + 14,
+      m.boardH + m.depth * 0.55 + 14,
       14,
     );
     ctx.fill();
     ctx.restore();
 
-    // 3. Floor, Pits, Filled Pits, and Exits
+    // 3. Flat ground layer (floor, pits, filled pits, exits, wall AO)
     this.drawGroundLayer(ctx, state, m, timeSec);
 
     // 4. Turnstile subtle sweep rings on floor
     this.drawTurnstileFloorHints(ctx, state, m);
 
-    // 5. Dropping block sink animation (above pits, below active entities)
+    // 5. Dropping block sink animation (above water, below raised 2.5D objects)
     this.drawDroppingBlocks(ctx, m, now);
 
-    // 6. Walls (2.5D connected masonry)
-    this.drawWalls(ctx, state, m);
+    // 6. Compute animated positions once per frame, draw all flat ground shadows first
+    const blockOffsets = this.computeBlockOffsets(state, now);
+    const turnstileAngles = this.computeTurnstileOffsets(state, now);
+    const playerVisuals = this.computePlayerVisuals(state, m, now, timeSec);
 
-    // 7. Pushable Multi-tile Blocks (2.5D seam-merged with overhang shadows!)
-    this.drawBlocks(ctx, state, m, now);
+    this.drawEntityShadows(ctx, state, m, blockOffsets, turnstileAngles, playerVisuals);
 
-    // 8. Turnstiles (2.5D brass hub + smoothly rotating arms)
-    this.drawTurnstiles(ctx, state, m, now);
+    // 7. Unified Y-sorted 2.5D occlusion pass (back-to-front painter's algorithm)
+    const items: DepthRenderItem[] = [];
+    this.collectWallItems(items, ctx, state, m);
+    this.collectBlockItems(items, ctx, state, m, blockOffsets);
+    this.collectTurnstileItems(items, ctx, state, m, turnstileAngles);
+    this.collectPlayerItems(items, ctx, state, m, playerVisuals, timeSec);
 
-    // 9. Characters (Expressive procedural sprouts)
-    this.drawPlayers(ctx, state, m, now, timeSec);
+    items.sort((a, b) => (a.sortY !== b.sortY ? a.sortY - b.sortY : a.tie - b.tie));
+    for (const item of items) {
+      item.draw();
+    }
 
-    // 10. Particles
+    // 8. Particles (always above board)
     this.particles.render(ctx);
 
-    // 11. Optional Editor Overlay
+    // 9. Optional Editor Overlay
     if (overlay) {
       this.drawEditorOverlay(ctx, state, m, overlay);
+    }
+  }
+
+  private computeBlockOffsets(state: GameState, now: number): Map<string, { dx: number; dy: number }> {
+    const result = new Map<string, { dx: number; dy: number }>();
+    for (const block of state.blocks) {
+      const anim = this.blockAnims.get(block.id);
+      if (anim) {
+        const rawT = (now - anim.start) / anim.duration;
+        if (rawT >= 1) {
+          this.blockAnims.delete(block.id);
+          result.set(block.id, { dx: 0, dy: 0 });
+        } else {
+          const ease = 1 - easeOutCubic(rawT);
+          result.set(block.id, { dx: anim.dx * ease, dy: anim.dy * ease });
+        }
+      } else {
+        result.set(block.id, { dx: 0, dy: 0 });
+      }
+    }
+    return result;
+  }
+
+  private computeTurnstileOffsets(state: GameState, now: number): Map<string, number> {
+    const result = new Map<string, number>();
+    for (const t of state.turnstiles) {
+      const anim = this.turnstileAnims.get(t.id);
+      if (anim) {
+        const rawT = (now - anim.start) / anim.duration;
+        if (rawT >= 1) {
+          this.turnstileAnims.delete(t.id);
+          result.set(t.id, 0);
+        } else {
+          result.set(t.id, anim.fromAngleOffset * (1 - easeOutBack(rawT)));
+        }
+      } else {
+        result.set(t.id, 0);
+      }
+    }
+    return result;
+  }
+
+  private computePlayerVisuals(
+    state: GameState,
+    m: BoardMetrics,
+    now: number,
+    timeSec: number,
+  ): Array<{
+    player: Player;
+    idx: number;
+    isActive: boolean;
+    gx: number;
+    gy: number;
+    hop: number;
+    squash: number;
+    idleBob: number;
+  }> {
+    const ts = m.tileSize;
+    const out: Array<{
+      player: Player;
+      idx: number;
+      isActive: boolean;
+      gx: number;
+      gy: number;
+      hop: number;
+      squash: number;
+      idleBob: number;
+    }> = [];
+
+    for (let idx = 0; idx < state.players.length; idx++) {
+      const p = state.players[idx];
+      if (p.exited) continue;
+      const isActive = idx === state.activePlayerIndex && state.status === 'playing';
+
+      let gx = p.pos.x;
+      let gy = p.pos.y;
+      let hop = 0;
+      let squash = 0;
+
+      const anim = this.playerAnims.get(p.id);
+      if (anim) {
+        const rawT = (now - anim.start) / anim.duration;
+        if (rawT >= 1) {
+          this.playerAnims.delete(p.id);
+        } else {
+          const t = easeOutCubic(rawT);
+          gx = anim.from.x + (anim.to.x - anim.from.x) * t;
+          gy = anim.from.y + (anim.to.y - anim.from.y) * t;
+          hop = Math.sin(rawT * Math.PI) * ts * 0.22;
+          squash = Math.sin(rawT * Math.PI) * 0.11;
+        }
+      }
+
+      const bump = this.bumpAnims.get(p.id);
+      if (bump) {
+        const rawT = (now - bump.start) / bump.duration;
+        if (rawT >= 1) {
+          this.bumpAnims.delete(p.id);
+        } else {
+          const d = DIR_DELTA[bump.dir];
+          const impulse = Math.sin(rawT * Math.PI) * 0.16;
+          gx += d.x * impulse;
+          gy += d.y * impulse;
+        }
+      }
+
+      const idleBob = isActive
+        ? Math.sin(timeSec * 4.2) * ts * 0.032
+        : Math.sin(timeSec * 2.2 + p.id) * ts * 0.015;
+
+      out.push({ player: p, idx, isActive, gx, gy, hop, squash, idleBob });
+    }
+    return out;
+  }
+
+  private drawEntityShadows(
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    m: BoardMetrics,
+    blockOffsets: Map<string, { dx: number; dy: number }>,
+    turnstileAngles: Map<string, number>,
+    playerVisuals: ReturnType<GameRenderer['computePlayerVisuals']>,
+  ): void {
+    const { tileSize: ts, offsetX: ox, offsetY: oy } = m;
+    const pad = Math.max(2, ts * 0.065);
+    const armThickness = Math.max(8, ts * 0.34);
+    const armLen = ts * 1.32;
+
+    // Block shadows
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 14, 12, 0.27)';
+    for (const block of state.blocks) {
+      const off = blockOffsets.get(block.id) ?? { dx: 0, dy: 0 };
+      const cellSet = new Set(block.cells.map((c) => `${c.x},${c.y}`));
+      const has = (x: number, y: number): boolean => cellSet.has(`${x},${y}`);
+      for (const c of block.cells) {
+        const x = ox + (c.x + off.dx) * ts;
+        const y = oy + (c.y + off.dy) * ts;
+        const l = has(c.x - 1, c.y) ? 0 : pad;
+        const r = has(c.x + 1, c.y) ? 0 : pad;
+        const t = has(c.x, c.y - 1) ? 0 : pad;
+        const b = has(c.x, c.y + 1) ? 0 : pad;
+        roundedRectPath(ctx, x + l + 2, y + t + 5, ts - l - r, ts - t - b, 6);
+        ctx.fill();
+      }
+    }
+
+    // Turnstile shadows
+    for (const t of state.turnstiles) {
+      const angleOffset = turnstileAngles.get(t.id) ?? 0;
+      const cx = ox + (t.pivot.x + 0.5) * ts;
+      const cy = oy + (t.pivot.y + 0.5) * ts;
+      ctx.save();
+      ctx.translate(cx, cy + 4);
+      for (const arm of t.arms) {
+        ctx.save();
+        ctx.rotate(dirToAngle(arm) + angleOffset);
+        roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, ts * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Player ground selection rings & drop shadows
+    const remainingCount = state.players.filter((pl) => !pl.exited).length;
+    for (const pv of playerVisuals) {
+      const palette = PLAYER_PALETTES[(pv.player.id - 1) % PLAYER_PALETTES.length];
+      const cx = ox + (pv.gx + 0.5) * ts;
+      const cy = oy + (pv.gy + 0.5) * ts;
+
+      if (pv.isActive && remainingCount > 1) {
+        ctx.save();
+        ctx.strokeStyle = palette.ring;
+        ctx.lineWidth = Math.max(2, ts * 0.06);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + ts * 0.16, ts * 0.38, ts * 0.25, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (pv.isActive) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.lineWidth = Math.max(1.5, ts * 0.04);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + ts * 0.18, ts * 0.33, ts * 0.21, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = 'rgba(8, 12, 10, 0.3)';
+      const shadowScale = Math.max(0.65, 1 - pv.hop / (ts * 0.6));
+      ctx.beginPath();
+      ctx.ellipse(
+        cx,
+        cy + ts * 0.2,
+        ts * 0.3 * shadowScale,
+        ts * 0.17 * shadowScale,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private collectWallItems(
+    items: DepthRenderItem[],
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    m: BoardMetrics,
+  ): void {
+    const theme = this.theme;
+    const { tileSize: ts, offsetX: ox, offsetY: oy, depth } = m;
+    const isWall = (x: number, y: number): boolean =>
+      x >= 0 &&
+      x < state.width &&
+      y >= 0 &&
+      y < state.height &&
+      state.tiles[y * state.width + x] === 'wall';
+
+    for (let y = 0; y < state.height; y++) {
+      // Collect whole wall row at depth y so horizontal seams stay crisp
+      let hasWallInRow = false;
+      for (let x = 0; x < state.width; x++) {
+        if (isWall(x, y)) {
+          hasWallInRow = true;
+          break;
+        }
+      }
+      if (!hasWallInRow) continue;
+
+      const rowY = y;
+      items.push({
+        sortY: rowY,
+        tie: 1,
+        draw: () => {
+          for (let x = 0; x < state.width; x++) {
+            if (!isWall(x, rowY)) continue;
+            const px = ox + x * ts;
+            const py = oy + rowY * ts;
+            const wallSouth = isWall(x, rowY + 1);
+            const wallNorth = isWall(x, rowY - 1);
+            const wallWest = isWall(x - 1, rowY);
+            const wallEast = isWall(x + 1, rowY);
+
+            if (!wallSouth) {
+              ctx.fillStyle = theme.wallSide;
+              ctx.fillRect(px, py + ts - depth, ts, depth);
+              ctx.fillStyle = theme.wallBorder;
+              ctx.fillRect(px, py + ts - 2, ts, 2);
+            }
+
+            const topY = py - depth;
+            const capH = wallSouth ? ts + 1 : ts;
+            ctx.fillStyle = theme.wallTop;
+            ctx.fillRect(px, topY, ts + (wallEast ? 1 : 0), capH);
+
+            if (this.textures.stonePattern) {
+              ctx.fillStyle = this.textures.stonePattern;
+              ctx.fillRect(px, topY, ts, capH);
+            }
+
+            const bevel = Math.max(2, ts * 0.07);
+            if (!wallNorth) {
+              ctx.fillStyle = theme.wallHighlight;
+              ctx.fillRect(px, topY, ts, bevel);
+            }
+            if (!wallWest) {
+              ctx.fillStyle = theme.wallHighlight;
+              ctx.fillRect(px, topY, bevel * 0.8, capH);
+            }
+            if (!wallSouth) {
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+              ctx.fillRect(px, topY + ts - bevel, ts, bevel);
+            }
+            if (!wallEast) {
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+              ctx.fillRect(px + ts - bevel * 0.8, topY, bevel * 0.8, capH);
+            }
+          }
+        },
+      });
+    }
+  }
+
+  private collectBlockItems(
+    items: DepthRenderItem[],
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    m: BoardMetrics,
+    blockOffsets: Map<string, { dx: number; dy: number }>,
+  ): void {
+    const { tileSize: ts, offsetX: ox, offsetY: oy, depth } = m;
+    const blockDepth = Math.round(depth * 0.86);
+    const pad = Math.max(2, ts * 0.065);
+
+    for (const block of state.blocks) {
+      const palette = this.theme.blocks[block.colorIndex % this.theme.blocks.length];
+      const off = blockOffsets.get(block.id) ?? { dx: 0, dy: 0 };
+      const animX = off.dx * ts;
+      const animY = off.dy * ts;
+      const cellSet = new Set(block.cells.map((c) => `${c.x},${c.y}`));
+      const has = (x: number, y: number): boolean => cellSet.has(`${x},${y}`);
+
+      // Group cells of this block by their grid row so tall (1x2 / 2x2) blocks occlude
+      // accurately against walls, players, and turnstiles on every row!
+      const rowsMap = new Map<number, Pos[]>();
+      for (const c of block.cells) {
+        const list = rowsMap.get(c.y) ?? [];
+        list.push(c);
+        rowsMap.set(c.y, list);
+      }
+
+      for (const [gridRow, rowCells] of rowsMap.entries()) {
+        items.push({
+          sortY: gridRow + off.dy,
+          tie: 2,
+          draw: () => {
+            this.drawBlockRowSlice(
+              ctx,
+              block,
+              rowCells,
+              has,
+              palette,
+              ox + animX,
+              oy + animY,
+              ts,
+              blockDepth,
+              pad,
+            );
+          },
+        });
+      }
+    }
+  }
+
+  private drawBlockRowSlice(
+    ctx: CanvasRenderingContext2D,
+    block: Block,
+    rowCells: readonly Pos[],
+    has: (x: number, y: number) => boolean,
+    palette: WorldTheme['blocks'][number],
+    baseX: number,
+    baseY: number,
+    ts: number,
+    blockDepth: number,
+    pad: number,
+  ): void {
+    // 1. Extruded front skirt for cells without a southern neighbor in this block
+    for (const c of rowCells) {
+      if (has(c.x, c.y + 1)) continue;
+      const x = baseX + c.x * ts;
+      const y = baseY + c.y * ts;
+      const l = has(c.x - 1, c.y) ? 0 : pad;
+      const r = has(c.x + 1, c.y) ? 0 : pad;
+      ctx.fillStyle = palette.side;
+      roundedRectPath(
+        ctx,
+        x + l,
+        y + ts - pad - blockDepth - 2,
+        ts - l - r,
+        blockDepth + 2,
+        5,
+      );
+      ctx.fill();
+
+      ctx.fillStyle = palette.border;
+      ctx.fillRect(x + l + 2, y + ts - pad - 2, ts - l - r - 4, 2);
+    }
+
+    // 2. Elevated top surface for this row slice
+    for (const c of rowCells) {
+      const x = baseX + c.x * ts;
+      const y = baseY + c.y * ts - blockDepth;
+      const l = has(c.x - 1, c.y) ? 0 : pad;
+      const r = has(c.x + 1, c.y) ? 0 : pad;
+      const t = has(c.x, c.y - 1) ? 0 : pad;
+      const b = has(c.x, c.y + 1) ? 0 : pad;
+      const w = ts - l - r + (has(c.x + 1, c.y) ? 1 : 0);
+      const h = ts - t - b + (has(c.x, c.y + 1) ? 1 : 0);
+
+      ctx.fillStyle = palette.top;
+      roundedRectPath(
+        ctx,
+        x + l,
+        y + t,
+        w,
+        h,
+        has(c.x - 1, c.y) || has(c.x + 1, c.y) || has(c.x, c.y - 1) || has(c.x, c.y + 1) ? 3 : 6,
+      );
+      ctx.fill();
+
+      if (this.textures.woodPattern) {
+        ctx.fillStyle = this.textures.woodPattern;
+        ctx.fillRect(x + l, y + t, w, h);
+      }
+
+      const bev = Math.max(2, ts * 0.065);
+      if (!has(c.x, c.y - 1)) {
+        ctx.fillStyle = palette.topHighlight;
+        ctx.fillRect(x + l + 2, y + t + 1, Math.max(0, w - 4), bev);
+      }
+      if (!has(c.x, c.y + 1)) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        ctx.fillRect(x + l + 2, y + t + h - bev, Math.max(0, w - 4), bev);
+      }
+
+      // Inlay detail
+      ctx.strokeStyle = palette.inlay;
+      ctx.lineWidth = Math.max(1.2, ts * 0.032);
+      const inset = ts * 0.2;
+      if (block.cells.length === 1) {
+        roundedRectPath(ctx, x + inset, y + inset, ts - inset * 2, ts - inset * 2, 4);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = palette.inlay;
+        if (has(c.x + 1, c.y)) {
+          ctx.fillRect(x + ts - ts * 0.14, y + ts * 0.36, ts * 0.28, ts * 0.28);
+        }
+        // Draw vertical connector across top seam (so row y cleanly joins row y-1!)
+        if (has(c.x, c.y - 1)) {
+          ctx.fillRect(x + ts * 0.36, y - ts * 0.14, ts * 0.28, ts * 0.28);
+        }
+      }
+
+      // Outer exposed borders for this row slice
+      ctx.save();
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (!has(c.x, c.y - 1)) {
+        ctx.moveTo(x + l, y + t);
+        ctx.lineTo(x + ts - r, y + t);
+      }
+      if (!has(c.x, c.y + 1)) {
+        ctx.moveTo(x + l, y + ts - b);
+        ctx.lineTo(x + ts - r, y + ts - b);
+      }
+      if (!has(c.x - 1, c.y)) {
+        ctx.moveTo(x + l, y + t);
+        ctx.lineTo(x + l, y + ts - b);
+      }
+      if (!has(c.x + 1, c.y)) {
+        ctx.moveTo(x + ts - r, y + t);
+        ctx.lineTo(x + ts - r, y + ts - b);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private collectTurnstileItems(
+    items: DepthRenderItem[],
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    m: BoardMetrics,
+    turnstileAngles: Map<string, number>,
+  ): void {
+    const theme = this.theme;
+    const { tileSize: ts, offsetX: ox, offsetY: oy, depth } = m;
+    const lift = depth * 0.72;
+    const armThickness = Math.max(8, ts * 0.34);
+    const armLen = ts * 1.32;
+
+    for (const t of state.turnstiles) {
+      const angleOffset = turnstileAngles.get(t.id) ?? 0;
+      const cx = ox + (t.pivot.x + 0.5) * ts;
+      const cy = oy + (t.pivot.y + 0.5) * ts;
+
+      // Each arm sorts by its own vertical reach so N arms tuck behind row py
+      // and S arms project properly in front of row py (yet behind row py+1 walls/entities!)
+      for (const arm of t.arms) {
+        const angle = dirToAngle(arm) + angleOffset;
+        const armSortY = t.pivot.y + Math.sin(angle) * 0.45;
+        items.push({
+          sortY: armSortY,
+          tie: 3,
+          draw: () => {
+            this.drawTurnstileArm(ctx, cx, cy, angle, lift, armLen, armThickness, ts, theme);
+          },
+        });
+      }
+
+      // Central brass pivot post always crowns the arm roots while staying behind row py+1
+      items.push({
+        sortY: t.pivot.y + 0.5,
+        tie: 4,
+        draw: () => {
+          this.drawTurnstileHub(ctx, cx, cy, lift, ts, theme);
+        },
+      });
+    }
+  }
+
+  private drawTurnstileArm(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    angle: number,
+    lift: number,
+    armLen: number,
+    armThickness: number,
+    ts: number,
+    theme: WorldTheme,
+  ): void {
+    // Lower extruded side
+    ctx.save();
+    ctx.translate(cx, cy - lift * 0.25);
+    ctx.rotate(angle);
+    ctx.fillStyle = theme.armSide;
+    roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
+    ctx.fill();
+    ctx.restore();
+
+    // Elevated top face + brass cap
+    ctx.save();
+    ctx.translate(cx, cy - lift);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = theme.armTop;
+    roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 245, 224, 0.2)';
+    roundedRectPath(
+      ctx,
+      ts * 0.16,
+      -armThickness * 0.32,
+      armLen - ts * 0.34,
+      armThickness * 0.26,
+      3,
+    );
+    ctx.fill();
+
+    ctx.fillStyle = theme.armTip;
+    ctx.beginPath();
+    ctx.arc(armLen - armThickness * 0.48, 0, armThickness * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawTurnstileHub(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    lift: number,
+    ts: number,
+    theme: WorldTheme,
+  ): void {
+    const hubR = ts * 0.31;
+    ctx.fillStyle = theme.pivotSide;
+    ctx.beginPath();
+    ctx.arc(cx, cy - lift * 0.2, hubR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(cx - hubR, cy - lift * 1.15, hubR * 2, lift * 0.95);
+
+    ctx.fillStyle = theme.pivotMetal;
+    ctx.beginPath();
+    ctx.arc(cx, cy - lift * 1.15, hubR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.pivotHighlight;
+    ctx.beginPath();
+    ctx.arc(cx - hubR * 0.22, cy - lift * 1.15 - hubR * 0.22, hubR * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.pivotSide;
+    ctx.beginPath();
+    ctx.arc(cx, cy - lift * 1.15, hubR * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private collectPlayerItems(
+    items: DepthRenderItem[],
+    ctx: CanvasRenderingContext2D,
+    _state: GameState,
+    m: BoardMetrics,
+    playerVisuals: ReturnType<GameRenderer['computePlayerVisuals']>,
+    timeSec: number,
+  ): void {
+    const { tileSize: ts, offsetX: ox, offsetY: oy } = m;
+
+    for (const pv of playerVisuals) {
+      const palette = PLAYER_PALETTES[(pv.player.id - 1) % PLAYER_PALETTES.length];
+      const cx = ox + (pv.gx + 0.5) * ts;
+      const cy = oy + (pv.gy + 0.5) * ts;
+
+      items.push({
+        sortY: pv.gy,
+        tie: 5,
+        draw: () => {
+          const bodyY = cy - ts * 0.08 - pv.hop - pv.idleBob;
+          const rx = ts * 0.33 * (1 - pv.squash * 0.5);
+          const ry = ts * 0.31 * (1 + pv.squash);
+
+          ctx.fillStyle = palette.bodyShadow;
+          ctx.beginPath();
+          ctx.ellipse(cx, bodyY + ts * 0.06, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = palette.body;
+          ctx.beginPath();
+          ctx.ellipse(cx, bodyY, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = palette.bodyHighlight;
+          ctx.beginPath();
+          ctx.ellipse(cx - rx * 0.28, bodyY - ry * 0.28, rx * 0.36, ry * 0.25, -0.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          const leafWave = Math.sin(timeSec * 3.6 + pv.player.id * 1.7) * 0.12;
+          this.drawSproutLeaves(
+            ctx,
+            cx,
+            bodyY - ry * 0.85,
+            ts,
+            palette.leaf,
+            palette.leafHighlight,
+            leafWave,
+          );
+          this.drawSproutFace(ctx, cx, bodyY, ts, pv.player, timeSec);
+        },
+      });
     }
   }
 
@@ -360,7 +1003,6 @@ export class GameRenderer {
     const theme = this.theme;
     const { tileSize: ts, offsetX: ox, offsetY: oy } = m;
 
-    // Clip rounded outer board
     ctx.save();
     roundedRectPath(ctx, ox, oy, m.boardW, m.boardH, 10);
     ctx.clip();
@@ -372,7 +1014,6 @@ export class GameRenderer {
         const py = oy + y * ts;
 
         if (tile === 'pit') {
-          // Sunken water/chasm pit
           ctx.fillStyle = theme.pitRim;
           ctx.fillRect(px, py, ts, ts);
 
@@ -383,11 +1024,9 @@ export class GameRenderer {
           ctx.fillStyle = waterGrad;
           ctx.fillRect(px + rim, py + rim * 1.4, ts - rim * 2, ts - rim * 2.1);
 
-          // Inner top shadow ledge
           ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
           ctx.fillRect(px + rim, py + rim * 1.4, ts - rim * 2, Math.max(3, ts * 0.11));
 
-          // Animated shimmer lines
           const wave = Math.sin(timeSec * 2.1 + x * 1.3 + y * 0.9);
           const wave2 = Math.cos(timeSec * 1.6 + x * 0.8 - y * 1.4);
           ctx.fillStyle = theme.pitShimmer;
@@ -408,17 +1047,14 @@ export class GameRenderer {
           );
           ctx.fill();
         } else {
-          // Standard floor checkerboard base
           ctx.fillStyle = (x + y) % 2 === 0 ? theme.floorA : theme.floorB;
           ctx.fillRect(px, py, ts, ts);
 
-          // Subtle tile seam
           ctx.strokeStyle = theme.floorLine;
           ctx.lineWidth = 1;
           ctx.strokeRect(px + 0.5, py + 0.5, ts - 1, ts - 1);
 
           if (tile === 'filled_pit') {
-            // Sunken flush bridge block
             const pad = Math.max(2, ts * 0.07);
             ctx.fillStyle = theme.pitRim;
             ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
@@ -429,7 +1065,6 @@ export class GameRenderer {
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            // Subtle cross-plank inset detail
             ctx.strokeStyle = 'rgba(255,255,255,0.22)';
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -440,7 +1075,6 @@ export class GameRenderer {
             this.drawExitStairs(ctx, px, py, ts, timeSec);
           }
 
-          // Ambient occlusion cast by wall directly above (y - 1)
           if (y > 0 && state.tiles[(y - 1) * state.width + x] === 'wall' && tile !== 'wall') {
             const ao = ctx.createLinearGradient(px, py, px, py + ts * 0.28);
             ao.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
@@ -452,7 +1086,6 @@ export class GameRenderer {
       }
     }
 
-    // Apply subtle stone micro-texture across ground
     if (this.textures.stonePattern) {
       ctx.fillStyle = this.textures.stonePattern;
       ctx.fillRect(ox, oy, m.boardW, m.boardH);
@@ -473,7 +1106,6 @@ export class GameRenderer {
     const inner = ts - pad * 2;
     const pulse = 0.65 + 0.35 * Math.sin(timeSec * 3.2);
 
-    // Warm golden beckoning glow
     const glow = ctx.createRadialGradient(
       px + ts * 0.5,
       py + ts * 0.5,
@@ -490,12 +1122,10 @@ export class GameRenderer {
     ctx.fillRect(px - ts * 0.1, py - ts * 0.1, ts * 1.2, ts * 1.2);
     ctx.restore();
 
-    // Recessed stairwell pit
     ctx.fillStyle = theme.exitBase;
     roundedRectPath(ctx, px + pad, py + pad, inner, inner, 5);
     ctx.fill();
 
-    // 4 descending golden stairs
     const steps = 4;
     const stepH = (inner - 4) / steps;
     for (let i = 0; i < steps; i++) {
@@ -510,7 +1140,6 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Crisp rim
     ctx.strokeStyle = theme.exitStep;
     ctx.lineWidth = 2;
     roundedRectPath(ctx, px + pad, py + pad, inner, inner, 5);
@@ -569,475 +1198,6 @@ export class GameRenderer {
     }
   }
 
-  private drawWalls(
-    ctx: CanvasRenderingContext2D,
-    state: GameState,
-    m: BoardMetrics,
-  ): void {
-    const theme = this.theme;
-    const { tileSize: ts, offsetX: ox, offsetY: oy, depth } = m;
-    const isWall = (x: number, y: number): boolean =>
-      x >= 0 && x < state.width && y >= 0 && y < state.height && state.tiles[y * state.width + x] === 'wall';
-
-    // Draw row-by-row (top to bottom) so 2.5D extrusion overlaps cleanly
-    for (let y = 0; y < state.height; y++) {
-      for (let x = 0; x < state.width; x++) {
-        if (!isWall(x, y)) continue;
-        const px = ox + x * ts;
-        const py = oy + y * ts;
-        const wallSouth = isWall(x, y + 1);
-        const wallNorth = isWall(x, y - 1);
-        const wallWest = isWall(x - 1, y);
-        const wallEast = isWall(x + 1, y);
-
-        // Front extruded skirt (only visible if south neighbor isn't a wall)
-        if (!wallSouth) {
-          ctx.fillStyle = theme.wallSide;
-          ctx.fillRect(px, py + ts - depth, ts, depth);
-          ctx.fillStyle = theme.wallBorder;
-          ctx.fillRect(px, py + ts - 2, ts, 2);
-        }
-
-        // Elevated top cap
-        const topY = py - depth;
-        const capH = wallSouth ? ts + 1 : ts;
-        ctx.fillStyle = theme.wallTop;
-        ctx.fillRect(px, topY, ts + (wallEast ? 1 : 0), capH);
-
-        if (this.textures.stonePattern) {
-          ctx.fillStyle = this.textures.stonePattern;
-          ctx.fillRect(px, topY, ts, capH);
-        }
-
-        // Crisp bevel highlights on exposed edges
-        const bevel = Math.max(2, ts * 0.07);
-        if (!wallNorth) {
-          ctx.fillStyle = theme.wallHighlight;
-          ctx.fillRect(px, topY, ts, bevel);
-        }
-        if (!wallWest) {
-          ctx.fillStyle = theme.wallHighlight;
-          ctx.fillRect(px, topY, bevel * 0.8, capH);
-        }
-        if (!wallSouth) {
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-          ctx.fillRect(px, topY + ts - bevel, ts, bevel);
-        }
-        if (!wallEast) {
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-          ctx.fillRect(px + ts - bevel * 0.8, topY, bevel * 0.8, capH);
-        }
-      }
-    }
-  }
-
-  private drawBlocks(
-    ctx: CanvasRenderingContext2D,
-    state: GameState,
-    m: BoardMetrics,
-    now: number,
-  ): void {
-    const { tileSize: ts, offsetX: ox, offsetY: oy, depth } = m;
-    const blockDepth = Math.round(depth * 0.86);
-    const pad = Math.max(2, ts * 0.065);
-
-    // Sort blocks by max Y so lower blocks overlap higher blocks properly in 2.5D
-    const sortedBlocks = [...state.blocks].sort((a, b) => {
-      const ay = Math.max(...a.cells.map((c) => c.y));
-      const by = Math.max(...b.cells.map((c) => c.y));
-      return ay - by;
-    });
-
-    for (const block of sortedBlocks) {
-      const palette = this.theme.blocks[block.colorIndex % this.theme.blocks.length];
-      let animX = 0;
-      let animY = 0;
-      const anim = this.blockAnims.get(block.id);
-      if (anim) {
-        const rawT = (now - anim.start) / anim.duration;
-        if (rawT >= 1) {
-          this.blockAnims.delete(block.id);
-        } else {
-          const ease = 1 - easeOutCubic(rawT);
-          animX = anim.dx * ts * ease;
-          animY = anim.dy * ts * ease;
-        }
-      }
-
-      const cellSet = new Set(block.cells.map((c) => `${c.x},${c.y}`));
-      const has = (x: number, y: number): boolean => cellSet.has(`${x},${y}`);
-
-      // 1. Soft cast shadow underneath block (especially dramatic when overhanging pits!)
-      ctx.save();
-      ctx.fillStyle = 'rgba(10, 14, 12, 0.28)';
-      for (const c of block.cells) {
-        const x = ox + c.x * ts + animX;
-        const y = oy + c.y * ts + animY;
-        const l = has(c.x - 1, c.y) ? 0 : pad;
-        const r = has(c.x + 1, c.y) ? 0 : pad;
-        const t = has(c.x, c.y - 1) ? 0 : pad;
-        const b = has(c.x, c.y + 1) ? 0 : pad;
-        roundedRectPath(ctx, x + l + 2, y + t + 5, ts - l - r, ts - t - b, 6);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // 2. Extruded front skirt for cells with no same-block neighbor to the South
-      for (const c of block.cells) {
-        if (has(c.x, c.y + 1)) continue;
-        const x = ox + c.x * ts + animX;
-        const y = oy + c.y * ts + animY;
-        const l = has(c.x - 1, c.y) ? 0 : pad;
-        const r = has(c.x + 1, c.y) ? 0 : pad;
-        ctx.fillStyle = palette.side;
-        roundedRectPath(
-          ctx,
-          x + l,
-          y + ts - pad - blockDepth - 2,
-          ts - l - r,
-          blockDepth + 2,
-          5,
-        );
-        ctx.fill();
-
-        ctx.fillStyle = palette.border;
-        ctx.fillRect(x + l + 2, y + ts - pad - 2, ts - l - r - 4, 2);
-      }
-
-      // 3. Elevated seam-merged top surface
-      for (const c of block.cells) {
-        const x = ox + c.x * ts + animX;
-        const y = oy + c.y * ts + animY - blockDepth;
-        const l = has(c.x - 1, c.y) ? 0 : pad;
-        const r = has(c.x + 1, c.y) ? 0 : pad;
-        const t = has(c.x, c.y - 1) ? 0 : pad;
-        const b = has(c.x, c.y + 1) ? 0 : pad;
-        const w = ts - l - r + (has(c.x + 1, c.y) ? 1 : 0);
-        const h = ts - t - b + (has(c.x, c.y + 1) ? 1 : 0);
-
-        ctx.fillStyle = palette.top;
-        roundedRectPath(ctx, x + l, y + t, w, h, has(c.x - 1, c.y) || has(c.x + 1, c.y) ? 4 : 6);
-        ctx.fill();
-
-        if (this.textures.woodPattern) {
-          ctx.fillStyle = this.textures.woodPattern;
-          ctx.fillRect(x + l, y + t, w, h);
-        }
-
-        // Top highlight bevel
-        const bev = Math.max(2, ts * 0.065);
-        if (!has(c.x, c.y - 1)) {
-          ctx.fillStyle = palette.topHighlight;
-          ctx.fillRect(x + l + 2, y + t + 1, Math.max(0, w - 4), bev);
-        }
-        if (!has(c.x, c.y + 1)) {
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-          ctx.fillRect(x + l + 2, y + t + h - bev, Math.max(0, w - 4), bev);
-        }
-
-        // Subtle recessed inlay frame per cell + connector dots across merged seams
-        ctx.strokeStyle = palette.inlay;
-        ctx.lineWidth = Math.max(1.2, ts * 0.032);
-        const inset = ts * 0.2;
-        if (block.cells.length === 1) {
-          roundedRectPath(
-            ctx,
-            x + inset,
-            y + inset,
-            ts - inset * 2,
-            ts - inset * 2,
-            4,
-          );
-          ctx.stroke();
-        } else {
-          // Draw connecting brass/inlay pins across internal edges so multi-tile unity pops
-          if (has(c.x + 1, c.y)) {
-            ctx.fillStyle = palette.inlay;
-            ctx.fillRect(x + ts - ts * 0.14, y + ts * 0.36, ts * 0.28, ts * 0.28);
-          }
-          if (has(c.x, c.y + 1)) {
-            ctx.fillStyle = palette.inlay;
-            ctx.fillRect(x + ts * 0.36, y + ts - ts * 0.14, ts * 0.28, ts * 0.28);
-          }
-        }
-      }
-
-      // Subtle outer border stroke on exposed faces
-      this.drawBlockOutline(ctx, block, ox + animX, oy + animY - blockDepth, ts, pad, palette.border);
-    }
-  }
-
-  private drawBlockOutline(
-    ctx: CanvasRenderingContext2D,
-    block: Block,
-    baseX: number,
-    baseY: number,
-    ts: number,
-    pad: number,
-    color: string,
-  ): void {
-    const cellSet = new Set(block.cells.map((c) => `${c.x},${c.y}`));
-    const has = (x: number, y: number): boolean => cellSet.has(`${x},${y}`);
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (const c of block.cells) {
-      const x = baseX + c.x * ts;
-      const y = baseY + c.y * ts;
-      const l = has(c.x - 1, c.y) ? 0 : pad;
-      const r = has(c.x + 1, c.y) ? 0 : pad;
-      const t = has(c.x, c.y - 1) ? 0 : pad;
-      const b = has(c.x, c.y + 1) ? 0 : pad;
-      if (!has(c.x, c.y - 1)) {
-        ctx.moveTo(x + l, y + t);
-        ctx.lineTo(x + ts - r, y + t);
-      }
-      if (!has(c.x, c.y + 1)) {
-        ctx.moveTo(x + l, y + ts - b);
-        ctx.lineTo(x + ts - r, y + ts - b);
-      }
-      if (!has(c.x - 1, c.y)) {
-        ctx.moveTo(x + l, y + t);
-        ctx.lineTo(x + l, y + ts - b);
-      }
-      if (!has(c.x + 1, c.y)) {
-        ctx.moveTo(x + ts - r, y + t);
-        ctx.lineTo(x + ts - r, y + ts - b);
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  private drawTurnstiles(
-    ctx: CanvasRenderingContext2D,
-    state: GameState,
-    m: BoardMetrics,
-    now: number,
-  ): void {
-    const theme = this.theme;
-    const { tileSize: ts, offsetX: ox, offsetY: oy, depth } = m;
-    const lift = depth * 0.72;
-    const armThickness = Math.max(8, ts * 0.34);
-    const armLen = ts * 1.32;
-
-    for (const t of state.turnstiles) {
-      let angleOffset = 0;
-      const anim = this.turnstileAnims.get(t.id);
-      if (anim) {
-        const rawT = (now - anim.start) / anim.duration;
-        if (rawT >= 1) {
-          this.turnstileAnims.delete(t.id);
-        } else {
-          angleOffset = anim.fromAngleOffset * (1 - easeOutBack(rawT));
-        }
-      }
-
-      const cx = ox + (t.pivot.x + 0.5) * ts;
-      const cy = oy + (t.pivot.y + 0.5) * ts;
-
-      // 1. Cast shadow of arms + hub on ground
-      ctx.save();
-      ctx.translate(cx, cy + 4);
-      ctx.fillStyle = 'rgba(10, 14, 12, 0.28)';
-      for (const arm of t.arms) {
-        ctx.save();
-        ctx.rotate(dirToAngle(arm) + angleOffset);
-        roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.beginPath();
-      ctx.arc(0, 0, ts * 0.36, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 2. Arm lower extruded sides
-      ctx.save();
-      ctx.translate(cx, cy - lift * 0.25);
-      for (const arm of t.arms) {
-        ctx.save();
-        ctx.rotate(dirToAngle(arm) + angleOffset);
-        ctx.fillStyle = theme.armSide;
-        roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-
-      // 3. Arm elevated tops + brass tips
-      ctx.save();
-      ctx.translate(cx, cy - lift);
-      for (const arm of t.arms) {
-        ctx.save();
-        ctx.rotate(dirToAngle(arm) + angleOffset);
-
-        ctx.fillStyle = theme.armTop;
-        roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
-        ctx.fill();
-
-        // Top highlight stripe
-        ctx.fillStyle = 'rgba(255, 245, 224, 0.2)';
-        roundedRectPath(
-          ctx,
-          ts * 0.16,
-          -armThickness * 0.32,
-          armLen - ts * 0.34,
-          armThickness * 0.26,
-          3,
-        );
-        ctx.fill();
-
-        // Brass end cap
-        ctx.fillStyle = theme.armTip;
-        ctx.beginPath();
-        ctx.arc(armLen - armThickness * 0.48, 0, armThickness * 0.3, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-      }
-      ctx.restore();
-
-      // 4. Central brass pivot post (cylinder side + cap + rivet)
-      const hubR = ts * 0.31;
-      ctx.fillStyle = theme.pivotSide;
-      ctx.beginPath();
-      ctx.arc(cx, cy - lift * 0.2, hubR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(cx - hubR, cy - lift * 1.15, hubR * 2, lift * 0.95);
-
-      ctx.fillStyle = theme.pivotMetal;
-      ctx.beginPath();
-      ctx.arc(cx, cy - lift * 1.15, hubR, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Specular crescent + center bolt
-      ctx.fillStyle = theme.pivotHighlight;
-      ctx.beginPath();
-      ctx.arc(cx - hubR * 0.22, cy - lift * 1.15 - hubR * 0.22, hubR * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = theme.pivotSide;
-      ctx.beginPath();
-      ctx.arc(cx, cy - lift * 1.15, hubR * 0.25, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  private drawPlayers(
-    ctx: CanvasRenderingContext2D,
-    state: GameState,
-    m: BoardMetrics,
-    now: number,
-    timeSec: number,
-  ): void {
-    const { tileSize: ts, offsetX: ox, offsetY: oy } = m;
-
-    const activePlayers = state.players
-      .map((p, idx) => ({ p, idx }))
-      .filter(({ p }) => !p.exited)
-      .sort((a, b) => a.p.pos.y - b.p.pos.y);
-
-    for (const { p, idx } of activePlayers) {
-      const isActive = idx === state.activePlayerIndex && state.status === 'playing';
-      const palette = PLAYER_PALETTES[(p.id - 1) % PLAYER_PALETTES.length];
-
-      let gx = p.pos.x;
-      let gy = p.pos.y;
-      let hop = 0;
-      let squash = 0;
-
-      const anim = this.playerAnims.get(p.id);
-      if (anim) {
-        const rawT = (now - anim.start) / anim.duration;
-        if (rawT >= 1) {
-          this.playerAnims.delete(p.id);
-        } else {
-          const t = easeOutCubic(rawT);
-          gx = anim.from.x + (anim.to.x - anim.from.x) * t;
-          gy = anim.from.y + (anim.to.y - anim.from.y) * t;
-          hop = Math.sin(rawT * Math.PI) * ts * 0.22;
-          squash = Math.sin(rawT * Math.PI) * 0.11;
-        }
-      }
-
-      const bump = this.bumpAnims.get(p.id);
-      if (bump) {
-        const rawT = (now - bump.start) / bump.duration;
-        if (rawT >= 1) {
-          this.bumpAnims.delete(p.id);
-        } else {
-          const d = DIR_DELTA[bump.dir];
-          const impulse = Math.sin(rawT * Math.PI) * 0.16;
-          gx += d.x * impulse;
-          gy += d.y * impulse;
-        }
-      }
-
-      const cx = ox + (gx + 0.5) * ts;
-      const cy = oy + (gy + 0.5) * ts;
-      const idleBob = isActive ? Math.sin(timeSec * 4.2) * ts * 0.035 : Math.sin(timeSec * 2.2 + p.id) * ts * 0.015;
-
-      // Active selection ring on ground
-      if (isActive && state.players.filter((pl) => !pl.exited).length > 1) {
-        const pulse = 1 + Math.sin(timeSec * 5) * 0.06;
-        ctx.save();
-        ctx.strokeStyle = palette.ring;
-        ctx.lineWidth = Math.max(2, ts * 0.06);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + ts * 0.16, ts * 0.39 * pulse, ts * 0.26 * pulse, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      } else if (isActive) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-        ctx.lineWidth = Math.max(1.5, ts * 0.04);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + ts * 0.18, ts * 0.34, ts * 0.22, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Ground drop shadow
-      ctx.fillStyle = 'rgba(8, 12, 10, 0.3)';
-      ctx.beginPath();
-      const shadowScale = Math.max(0.65, 1 - hop / (ts * 0.6));
-      ctx.ellipse(cx, cy + ts * 0.2, ts * 0.3 * shadowScale, ts * 0.17 * shadowScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Sprout body (round charming enamel figurine)
-      const bodyY = cy - ts * 0.08 - hop - idleBob;
-      const rx = ts * 0.33 * (1 - squash * 0.5);
-      const ry = ts * 0.31 * (1 + squash);
-
-      // Lower shadow crescent
-      ctx.fillStyle = palette.bodyShadow;
-      ctx.beginPath();
-      ctx.ellipse(cx, bodyY + ts * 0.06, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Main body
-      ctx.fillStyle = palette.body;
-      ctx.beginPath();
-      ctx.ellipse(cx, bodyY, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Specular glossy highlight
-      ctx.fillStyle = palette.bodyHighlight;
-      ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.28, bodyY - ry * 0.28, rx * 0.36, ry * 0.25, -0.45, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Twin botanical sprout leaves on crown
-      const leafWave = Math.sin(timeSec * 3.6 + p.id * 1.7) * 0.12;
-      this.drawSproutLeaves(ctx, cx, bodyY - ry * 0.85, ts, palette.leaf, palette.leafHighlight, leafWave);
-
-      // Expressive eyes looking in facing direction
-      this.drawSproutFace(ctx, cx, bodyY, ts, p, timeSec);
-    }
-  }
-
   private drawSproutLeaves(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -1050,7 +1210,6 @@ export class GameRenderer {
     const len = ts * 0.24;
     const wid = ts * 0.11;
 
-    // Left leaf
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-0.62 + wave);
@@ -1064,7 +1223,6 @@ export class GameRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Right leaf
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(0.58 - wave);
@@ -1094,7 +1252,6 @@ export class GameRenderer {
     const eyeY = cy + ts * 0.01 + lookY;
     const eyeR = Math.max(2, ts * 0.056);
 
-    // Periodic friendly blink
     const blinkCycle = (timeSec + player.id * 1.9) % 4.3;
     const blinking = blinkCycle > 4.16;
 
@@ -1107,7 +1264,6 @@ export class GameRenderer {
         ctx.beginPath();
         ctx.arc(ex, eyeY, eyeR, 0, Math.PI * 2);
         ctx.fill();
-        // Catchlight glint
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(ex - eyeR * 0.3, eyeY - eyeR * 0.32, Math.max(1, eyeR * 0.36), 0, Math.PI * 2);
@@ -1116,7 +1272,6 @@ export class GameRenderer {
       }
     }
 
-    // Tiny cheerful smile
     ctx.strokeStyle = 'rgba(35, 22, 18, 0.65)';
     ctx.lineWidth = Math.max(1.2, ts * 0.032);
     ctx.lineCap = 'round';

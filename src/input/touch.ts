@@ -8,37 +8,72 @@ export interface SwipeHandlers {
 }
 
 /**
- * Unified touch & mouse drag-stepping swipe controller.
- * - Quick flick (>16px) moves 1 tile.
- * - Holding and dragging continuously steps tile-by-tile along corridors and around turns.
- * - Short clean tap (<12px) triggers onTap (used for tapping another sprout to switch).
+ * Finger-friendly touch & pointer swipe controller:
+ * - A quick flick of ANY length moves EXACTLY 1 tile (no accidental overshoot!).
+ * - Keeping your finger pressed and deliberately dragging/holding steps calmly
+ *   at a comfortable human rhythm (~215ms cadence) so it's easy to stop on any tile.
+ * - Clean short tap (<14px) triggers onTap (switch character by tapping them).
  */
 export function attachSwipeControls(
   element: HTMLElement,
   handlers: SwipeHandlers,
 ): () => void {
+  const FIRST_STEP_PX = 34;
+  const REPEAT_STEP_PX = 46;
+  const HOLD_REPEAT_DEADZONE_PX = 42;
+  const STEP_COOLDOWN_MS = 215;
+  const HOLD_INTERVAL_MS = 235;
+
   let activePointerId: number | null = null;
   let anchorX = 0;
   let anchorY = 0;
   let startX = 0;
   let startY = 0;
+  let lastX = 0;
+  let lastY = 0;
   let startTime = 0;
+  let lastStepTime = 0;
   let stepsFired = 0;
+  let holdDir: Direction | null = null;
+  let holdTimer: number | null = null;
 
-  const getStepThreshold = (): number => {
-    const ts = handlers.getTileSize();
-    return Math.max(24, Math.min(44, ts * 0.62));
+  const stopHoldTimer = (): void => {
+    if (holdTimer !== null) {
+      window.clearInterval(holdTimer);
+      holdTimer = null;
+    }
+    holdDir = null;
+  };
+
+  const fireStep = (dir: Direction, now: number, curX: number, curY: number): void => {
+    stepsFired++;
+    lastStepTime = now;
+    // Reset anchor to current finger position so flick follow-through never queues extra steps
+    anchorX = curX;
+    anchorY = curY;
+    handlers.onMove(dir);
+  };
+
+  const getCardinalDir = (dx: number, dy: number): Direction => {
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      return dx > 0 ? 'E' : 'W';
+    }
+    return dy > 0 ? 'S' : 'N';
   };
 
   const onPointerDown = (e: PointerEvent): void => {
     if (!handlers.isEnabled()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    stopHoldTimer();
     activePointerId = e.pointerId;
     anchorX = e.clientX;
     anchorY = e.clientY;
     startX = e.clientX;
     startY = e.clientY;
+    lastX = e.clientX;
+    lastY = e.clientY;
     startTime = performance.now();
+    lastStepTime = 0;
     stepsFired = 0;
     try {
       element.setPointerCapture(e.pointerId);
@@ -49,35 +84,60 @@ export function attachSwipeControls(
 
   const onPointerMove = (e: PointerEvent): void => {
     if (activePointerId !== e.pointerId || !handlers.isEnabled()) return;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    const now = performance.now();
 
-    const threshold = getStepThreshold();
-    let dx = e.clientX - anchorX;
-    let dy = e.clientY - anchorY;
-    let guard = 0;
+    const dx = e.clientX - anchorX;
+    const dy = e.clientY - anchorY;
+    const dist = Math.hypot(dx, dy);
 
-    while ((Math.abs(dx) >= threshold || Math.abs(dy) >= threshold) && guard < 4) {
-      guard++;
-      let dir: Direction;
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        dir = dx > 0 ? 'E' : 'W';
-        anchorX += dx > 0 ? threshold : -threshold;
-        // Softly re-center perpendicular axis for responsive corner turns
-        anchorY = anchorY + (e.clientY - anchorY) * 0.65;
-      } else {
-        dir = dy > 0 ? 'S' : 'N';
-        anchorY += dy > 0 ? threshold : -threshold;
-        anchorX = anchorX + (e.clientX - anchorX) * 0.65;
+    // During cooldown after a step, let the anchor ride smoothly with flick momentum
+    // so a fast long swipe NEVER bursts multiple accidental moves.
+    if (stepsFired > 0 && now - lastStepTime < STEP_COOLDOWN_MS) {
+      const totalDx = e.clientX - startX;
+      const totalDy = e.clientY - startY;
+      if (Math.hypot(totalDx, totalDy) >= HOLD_REPEAT_DEADZONE_PX) {
+        holdDir = getCardinalDir(totalDx, totalDy);
       }
-      stepsFired++;
-      handlers.onMove(dir);
-      dx = e.clientX - anchorX;
-      dy = e.clientY - anchorY;
+      anchorX = e.clientX;
+      anchorY = e.clientY;
+      return;
+    }
+
+    const threshold = stepsFired === 0 ? FIRST_STEP_PX : REPEAT_STEP_PX;
+    if (dist >= threshold) {
+      const dir = getCardinalDir(dx, dy);
+      fireStep(dir, now, e.clientX, e.clientY);
+
+      // Start gentle hold-to-walk timer only if user keeps finger held down
+      if (holdTimer === null) {
+        holdDir = dir;
+        holdTimer = window.setInterval(() => {
+          if (activePointerId === null || !handlers.isEnabled()) {
+            stopHoldTimer();
+            return;
+          }
+          const tNow = performance.now();
+          if (tNow - lastStepTime < STEP_COOLDOWN_MS) return;
+          // Only auto-step if finger is still deliberately displaced from start
+          const offDx = lastX - startX;
+          const offDy = lastY - startY;
+          if (Math.hypot(offDx, offDy) >= HOLD_REPEAT_DEADZONE_PX) {
+            const steerDir = holdDir ?? getCardinalDir(offDx, offDy);
+            fireStep(steerDir, tNow, lastX, lastY);
+          }
+        }, HOLD_INTERVAL_MS);
+      } else {
+        holdDir = dir;
+      }
     }
   };
 
   const finishPointer = (e: PointerEvent, cancelled: boolean): void => {
     if (activePointerId !== e.pointerId) return;
     activePointerId = null;
+    stopHoldTimer();
     try {
       if (element.hasPointerCapture(e.pointerId)) {
         element.releasePointerCapture(e.pointerId);
@@ -94,18 +154,10 @@ export function attachSwipeControls(
     const elapsed = performance.now() - startTime;
 
     if (stepsFired === 0) {
-      if (dist >= 16) {
-        // Short flick registers as 1 clean directional move
-        const dir: Direction =
-          Math.abs(totalDx) >= Math.abs(totalDy)
-            ? totalDx > 0
-              ? 'E'
-              : 'W'
-            : totalDy > 0
-              ? 'S'
-              : 'N';
-        handlers.onMove(dir);
-      } else if (dist < 12 && elapsed < 320 && handlers.onTap) {
+      if (dist >= 20) {
+        // Short flick registers as exactly 1 clean directional move
+        handlers.onMove(getCardinalDir(totalDx, totalDy));
+      } else if (dist < 14 && elapsed < 320 && handlers.onTap) {
         handlers.onTap(e.clientX, e.clientY);
       }
     }
@@ -120,6 +172,7 @@ export function attachSwipeControls(
   element.addEventListener('pointercancel', onPointerCancel);
 
   return () => {
+    stopHoldTimer();
     element.removeEventListener('pointerdown', onPointerDown);
     element.removeEventListener('pointermove', onPointerMove);
     element.removeEventListener('pointerup', onPointerUp);
