@@ -1,7 +1,7 @@
 import { AudioSynth } from '../audio/synth.ts';
 import { LevelDef } from '../engine/types.ts';
 import { CAMPAIGN_LEVELS, WORLDS } from '../levels/index.ts';
-import { loadProgress, SaveData, saveProgress } from '../storage/progress.ts';
+import { loadProgress, resetAllProgress, SaveData, saveProgress } from '../storage/progress.ts';
 
 export interface MenuViewCallbacks {
   onPlayLevel: (level: LevelDef) => void;
@@ -14,6 +14,8 @@ export class MenuView {
   private saveData: SaveData;
   private audio: AudioSynth;
   private showingLevels = false;
+  private confirmReset = false;
+  private confirmTimer: number | null = null;
 
   constructor(root: HTMLElement, callbacks: MenuViewCallbacks, openLevelsInitially = false) {
     this.root = root;
@@ -24,6 +26,14 @@ export class MenuView {
     this.render();
   }
 
+  private clearConfirmTimer(): void {
+    if (this.confirmTimer !== null) {
+      window.clearTimeout(this.confirmTimer);
+      this.confirmTimer = null;
+    }
+    this.confirmReset = false;
+  }
+
   private getResumeLevel(): LevelDef {
     if (this.saveData.lastLevelId) {
       const found = CAMPAIGN_LEVELS.find((l) => l.id === this.saveData.lastLevelId);
@@ -31,6 +41,29 @@ export class MenuView {
     }
     const firstUnsolved = CAMPAIGN_LEVELS.find((l) => !this.saveData.levels[l.id]?.completed);
     return firstUnsolved ?? CAMPAIGN_LEVELS[0];
+  }
+
+  private hasAnyProgress(): boolean {
+    return (
+      Object.keys(this.saveData.levels).length > 0 || Boolean(this.saveData.lastLevelId)
+    );
+  }
+
+  private handleResetClick(): void {
+    if (!this.confirmReset) {
+      this.confirmReset = true;
+      this.render();
+      this.confirmTimer = window.setTimeout(() => {
+        this.confirmReset = false;
+        this.confirmTimer = null;
+        this.render();
+      }, 3800);
+      return;
+    }
+    this.clearConfirmTimer();
+    this.saveData = resetAllProgress(this.saveData);
+    this.audio.playUndo();
+    this.render();
   }
 
   private render(): void {
@@ -51,12 +84,12 @@ export class MenuView {
       return p?.completed && l.par !== undefined && p.bestMoves <= l.par;
     }).length;
 
-    const hasProgress = totalCleared > 0 || Boolean(this.saveData.lastLevelId);
+    const hasProgress = this.hasAnyProgress();
     const playLabel = hasProgress ? 'Continue' : 'Play';
     const progressText =
       totalCleared > 0
         ? `${totalCleared} / ${CAMPAIGN_LEVELS.length} cleared · ★ ${totalStars}`
-        : '24 handcrafted tabletop puzzles';
+        : `${CAMPAIGN_LEVELS.length} handcrafted tabletop puzzles`;
 
     this.root.innerHTML = `
       <div class="menu-shell">
@@ -91,23 +124,33 @@ export class MenuView {
             <button class="btn btn-ghost" data-action="sound">
               ${this.audio.isMuted ? '🔇 Sound Off' : '🔊 Sound On'}
             </button>
+            ${
+              hasProgress
+                ? `<button class="btn btn-ghost ${this.confirmReset ? 'btn-danger-ghost' : ''}" data-action="reset">
+                    ${this.confirmReset ? 'Confirm Reset?' : 'Reset Progress'}
+                  </button>`
+                : ''
+            }
           </div>
         </div>
       </div>
     `;
 
     this.root.querySelector('[data-action="play"]')?.addEventListener('click', () => {
+      this.clearConfirmTimer();
       this.audio.playSwitch();
       this.callbacks.onPlayLevel(resumeLevel);
     });
 
     this.root.querySelector('[data-action="levels"]')?.addEventListener('click', () => {
+      this.clearConfirmTimer();
       this.audio.playSwitch();
       this.showingLevels = true;
       this.render();
     });
 
     this.root.querySelector('[data-action="editor"]')?.addEventListener('click', () => {
+      this.clearConfirmTimer();
       this.callbacks.onOpenEditor(resumeLevel);
     });
 
@@ -118,12 +161,17 @@ export class MenuView {
       if (!muted) this.audio.playSwitch();
       this.render();
     });
+
+    this.root.querySelector('[data-action="reset"]')?.addEventListener('click', () => {
+      this.handleResetClick();
+    });
   }
 
   private renderLevelSelect(): void {
     const totalCleared = CAMPAIGN_LEVELS.filter(
       (l) => this.saveData.levels[l.id]?.completed,
     ).length;
+    const hasProgress = this.hasAnyProgress();
 
     const sectionsHtml = WORLDS.map((world) => {
       const levels = CAMPAIGN_LEVELS.filter((l) => l.world === world.id);
@@ -176,14 +224,30 @@ export class MenuView {
           <span class="levels-count">${totalCleared} / ${CAMPAIGN_LEVELS.length}</span>
         </header>
         <div class="levels-scroll">
-          <div class="levels-container">${sectionsHtml}</div>
+          <div class="levels-container">
+            ${sectionsHtml}
+            ${
+              hasProgress
+                ? `<div class="levels-footer">
+                    <button class="btn btn-ghost ${this.confirmReset ? 'btn-danger-ghost' : ''}" data-action="reset">
+                      ${this.confirmReset ? 'Tap again to reset all progress' : 'Reset All Progress'}
+                    </button>
+                  </div>`
+                : ''
+            }
+          </div>
         </div>
       </div>
     `;
 
     this.root.querySelector('[data-action="back"]')?.addEventListener('click', () => {
+      this.clearConfirmTimer();
       this.showingLevels = false;
       this.render();
+    });
+
+    this.root.querySelector('[data-action="reset"]')?.addEventListener('click', () => {
+      this.handleResetClick();
     });
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-level-id]').forEach((btn) => {
@@ -191,6 +255,7 @@ export class MenuView {
         const id = btn.dataset.levelId;
         const found = CAMPAIGN_LEVELS.find((l) => l.id === id);
         if (found) {
+          this.clearConfirmTimer();
           this.audio.playSwitch();
           this.callbacks.onPlayLevel(found);
         }
@@ -199,6 +264,6 @@ export class MenuView {
   }
 
   destroy(): void {
-    // No persistent listeners to tear down
+    this.clearConfirmTimer();
   }
 }

@@ -251,8 +251,29 @@ body,
 .menu-secondary {
   margin-top: 18px;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   justify-content: center;
+  flex-wrap: wrap;
+}
+
+.levels-footer {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: center;
+}
+
+.btn-danger-ghost {
+  color: #ff8c80;
+  background: rgba(224, 101, 88, 0.14);
+  border-color: rgba(224, 101, 88, 0.45);
+}
+
+.btn-danger-ghost:hover:not(:disabled) {
+  color: #ffb3ab;
+  background: rgba(224, 101, 88, 0.24);
+  border-color: rgba(224, 101, 88, 0.65);
 }
 
 .levels-shell {

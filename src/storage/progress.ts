@@ -53,3 +53,13 @@ export function recordLevelClear(data: SaveData, levelId: string, moves: number)
   saveProgress(next);
   return next;
 }
+
+export function resetAllProgress(data: SaveData): SaveData {
+  const next: SaveData = {
+    levels: {},
+    lastLevelId: null,
+    muted: data.muted,
+  };
+  saveProgress(next);
+  return next;
+}
