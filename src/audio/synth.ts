@@ -1,0 +1,116 @@
+/**
+ * Zero-dependency Web Audio API procedural sound effects synthesizer.
+ */
+export class AudioSynth {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+
+  constructor(initialMuted = false) {
+    this.muted = initialMuted;
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
+
+  toggleMute(): boolean {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (this.muted) return null;
+    if (typeof window === 'undefined') return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  private tone(
+    freqStart: number,
+    freqEnd: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number,
+    delay = 0,
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+    }
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  playStep(): void {
+    this.tone(240, 150, 0.055, 'triangle', 0.06);
+  }
+
+  playPush(): void {
+    this.tone(165, 92, 0.095, 'triangle', 0.13);
+    this.tone(110, 75, 0.08, 'sine', 0.09, 0.015);
+  }
+
+  playDrop(): void {
+    // Resonant plunk + water chime
+    this.tone(220, 95, 0.14, 'sine', 0.16);
+    this.tone(360, 560, 0.16, 'sine', 0.1, 0.04);
+  }
+
+  playRotate(): void {
+    // Mechanical wooden/brass ratchet click
+    this.tone(340, 220, 0.055, 'triangle', 0.11);
+    this.tone(480, 390, 0.065, 'sine', 0.09, 0.045);
+  }
+
+  playBump(): void {
+    this.tone(120, 72, 0.07, 'sine', 0.09);
+  }
+
+  playUndo(): void {
+    this.tone(420, 290, 0.075, 'sine', 0.08);
+  }
+
+  playSwitch(): void {
+    this.tone(380, 540, 0.075, 'triangle', 0.09);
+  }
+
+  playExit(): void {
+    this.tone(440, 440, 0.12, 'triangle', 0.1, 0);
+    this.tone(554.37, 554.37, 0.14, 'triangle', 0.1, 0.06);
+    this.tone(659.25, 659.25, 0.2, 'sine', 0.11, 0.12);
+  }
+
+  playWin(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.tone(n, n, 0.22 + idx * 0.04, 'triangle', 0.11, idx * 0.075);
+    });
+  }
+}

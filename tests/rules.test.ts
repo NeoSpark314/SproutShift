@@ -120,14 +120,7 @@ describe('Pushable Blocks & Kwirk Overhang Rules', () => {
   });
 
   it('prevents pushing an overhanging block if doing so would step the player into the uncovered pit', () => {
-    const level = makeLevel([
-      '#######',
-      '#..1..#',
-      '#.A~..#',
-      '#.....#',
-      '#######',
-    ]);
-    // Put a 2x1 block overhanging (3,2) pit:
+    // Put a 2x1 block overhanging (4,2) pit:
     const overhangLevel = makeLevel([
       '#######',
       '#...1.#',
