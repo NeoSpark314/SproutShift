@@ -40,6 +40,7 @@ function computeBlockColorIndex(id: string, cells: readonly Pos[]): number {
  *  '~' = pit / water
  *  '=' = pre-filled pit (bridge)
  *  'E' = exit stairs
+ *  '^', '>', 'v', '<' = one-way floor arrows (N, E, S, W)
  *  '1'..'9' = playable characters
  *  'A'..'Z' (except 'E') = pushable blocks (cells sharing a letter form one rigid block)
  *  '*' = turnstile pivot (arms defined in level.turnstiles)
@@ -76,6 +77,14 @@ export function parseLevel(level: LevelDef): GameState {
         tiles[idx] = 'filled_pit';
       } else if (ch === 'E') {
         tiles[idx] = 'exit';
+      } else if (ch === '^') {
+        tiles[idx] = 'oneway_N';
+      } else if (ch === '>') {
+        tiles[idx] = 'oneway_E';
+      } else if (ch === 'v') {
+        tiles[idx] = 'oneway_S';
+      } else if (ch === '<') {
+        tiles[idx] = 'oneway_W';
       } else if (ch === '*') {
         tiles[idx] = 'floor';
         pivotMarkers.add(`${x},${y}`);
@@ -123,6 +132,7 @@ export function parseLevel(level: LevelDef): GameState {
       id: `T${i + 1}`,
       pivot: { x: def.x, y: def.y },
       arms: sortDirections(def.arms),
+      ...(def.linkGroup !== undefined ? { linkGroup: def.linkGroup } : {}),
     };
   });
 
@@ -157,7 +167,8 @@ export function parseLevel(level: LevelDef): GameState {
  */
 export function serializeStateToLevel(
   state: GameState,
-  meta: Pick<LevelDef, 'id' | 'world' | 'name'> & Partial<Pick<LevelDef, 'subtitle' | 'par'>>,
+  meta: Pick<LevelDef, 'id' | 'world' | 'name'> &
+    Partial<Pick<LevelDef, 'subtitle' | 'par' | 'difficulty'>>,
 ): LevelDef {
   const chars: string[][] = [];
   for (let y = 0; y < state.height; y++) {
@@ -176,6 +187,18 @@ export function serializeStateToLevel(
           break;
         case 'exit':
           row.push('E');
+          break;
+        case 'oneway_N':
+          row.push('^');
+          break;
+        case 'oneway_E':
+          row.push('>');
+          break;
+        case 'oneway_S':
+          row.push('v');
+          break;
+        case 'oneway_W':
+          row.push('<');
           break;
         default:
           row.push('.');
@@ -200,6 +223,7 @@ export function serializeStateToLevel(
       x: t.pivot.x,
       y: t.pivot.y,
       arms: sortDirections(t.arms),
+      ...(t.linkGroup !== undefined ? { linkGroup: t.linkGroup } : {}),
     };
   });
 
@@ -215,6 +239,7 @@ export function serializeStateToLevel(
     name: meta.name,
     ...(meta.subtitle ? { subtitle: meta.subtitle } : {}),
     ...(meta.par !== undefined ? { par: meta.par } : {}),
+    ...(meta.difficulty !== undefined ? { difficulty: meta.difficulty } : {}),
     grid: chars.map((r) => r.join('')),
     ...(turnstiles.length > 0 ? { turnstiles } : {}),
   };

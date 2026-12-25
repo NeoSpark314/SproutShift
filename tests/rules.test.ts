@@ -312,3 +312,153 @@ describe('Multi-Character Cooperation & Lossless Undo', () => {
     expect(switchPlayer(session.state).moved).toBe(false);
   });
 });
+
+describe('Linked / Geared Turnstiles', () => {
+  it('rotates all turnstiles in the same linkGroup simultaneously', () => {
+    const level = makeLevel(
+      [
+        '###########',
+        '#1.......E#',
+        '#..*...*..#',
+        '#.........#',
+        '###########',
+      ],
+      [
+        { x: 3, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+        { x: 7, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+      ],
+    );
+    const session = new GameSession(level);
+    session.move('E'); // (2,1)
+    const rot = session.move('E'); // pushes T1 N-arm CW -> BOTH T1 and T2 rotate CW!
+    expect(rot.moved).toBe(true);
+    expect(session.state.turnstiles[0].arms).toEqual(['E', 'W']);
+    expect(session.state.turnstiles[1].arms).toEqual(['E', 'W']);
+    expect(rot.events.filter((e) => e.type === 'turnstile_rotate')).toHaveLength(2);
+  });
+
+  it('blocks rotation of the whole linked group if ANY linked twin is obstructed', () => {
+    const level = makeLevel(
+      [
+        '###########',
+        '#1......#E#',
+        '#..*...*..#',
+        '#.........#',
+        '###########',
+      ],
+      [
+        { x: 3, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+        { x: 7, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+      ],
+    );
+    // Wall at (8,1) is NE corner of T2 -> blocks T2 CW, therefore T1 CW is ALSO blocked!
+    const session = new GameSession(level);
+    session.move('E'); // (2,1)
+    const blocked = session.move('E');
+    expect(blocked.moved).toBe(false);
+    expect(session.state.turnstiles[0].arms).toEqual(['N', 'S']);
+    expect(session.state.turnstiles[1].arms).toEqual(['N', 'S']);
+  });
+
+  it('allows adjacent linked turnstiles to rotate in unison when their new positions do not collide', () => {
+    const level = makeLevel(
+      [
+        '#########',
+        '#1.....E#',
+        '#..*.*..#',
+        '#.......#',
+        '#########',
+      ],
+      [
+        { x: 3, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+        { x: 5, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+      ],
+    );
+    // T1 (N,E) -> (E,S); T2 (N,S) -> (E,W) -> T1 E lands on (4,2) AND T2 W lands on (4,2) -> COLLISION!
+    const session = new GameSession(level);
+    session.move('E');
+    expect(session.move('E').moved).toBe(false);
+
+    // T1 (N) -> (E=(4,2)) with player stepping safely onto (3,1); T2 (E,W) -> (S,N) sweeping (4,1) -> CLEAR!
+    const clearLevel = makeLevel(
+      [
+        '#########',
+        '#1.....E#',
+        '#..*.*..#',
+        '#.......#',
+        '#########',
+      ],
+      [
+        { x: 3, y: 2, arms: ['N'], linkGroup: 1 },
+        { x: 5, y: 2, arms: ['E', 'W'], linkGroup: 1 },
+      ],
+    );
+    const s2 = new GameSession(clearLevel);
+    s2.move('E'); // (2,1)
+    const r = s2.move('E'); // CW: T1 (N)->(E), player steps to (3,1); T2 (E,W)->(N,S) -> no overlap!
+    expect(r.moved).toBe(true);
+    expect(s2.state.turnstiles[0].arms).toEqual(['E']);
+    expect(s2.state.turnstiles[1].arms).toEqual(['N', 'S']);
+  });
+});
+
+describe('One-Way Floor Arrows', () => {
+  it('allows entering only along arrow direction and forbids stepping back against it', () => {
+    const level = makeLevel([
+      '#######',
+      '#1.>..#',
+      '#....E#',
+      '#######',
+    ]);
+    const session = new GameSession(level);
+
+    // Move East to (2,1), then East onto '>' at (3,1) -> allowed
+    expect(session.move('E').moved).toBe(true);
+    expect(session.move('E').moved).toBe(true);
+    expect(session.state.players[0].pos).toEqual({ x: 3, y: 1 });
+
+    // Stepping back West against '>' -> blocked!
+    expect(session.move('W').moved).toBe(false);
+
+    // Stepping South perpendicular off '>' -> allowed!
+    expect(session.move('S').moved).toBe(true);
+    expect(session.state.players[0].pos).toEqual({ x: 3, y: 2 });
+
+    // Trying to re-enter '>' from the South (moving North != East) -> blocked!
+    expect(session.move('N').moved).toBe(false);
+  });
+
+  it('enforces one-way arrow rules on pushed blocks and round-trips in serializer', () => {
+    const level = makeLevel([
+      '########',
+      '#1A>.~E#',
+      '########',
+    ]);
+    const session = new GameSession(level);
+    // Push A East onto '>' -> allowed
+    expect(session.move('E').moved).toBe(true);
+    expect(session.state.blocks[0].cells).toEqual([{ x: 3, y: 1 }]);
+
+    // Push A East off '>' -> allowed
+    expect(session.move('E').moved).toBe(true);
+    expect(session.state.blocks[0].cells).toEqual([{ x: 4, y: 1 }]);
+
+    // Round-trip serialization preserves one-way arrows and linkGroup
+    const rt = serializeStateToLevel(
+      parseLevel(
+        makeLevel(
+          [
+            '#######',
+            '#1^>v<#',
+            '#..*.E#',
+            '#######',
+          ],
+          [{ x: 3, y: 2, arms: ['N'], linkGroup: 2 }],
+        ),
+      ),
+      { id: 'rt', world: 1, name: 'RT' },
+    );
+    expect(rt.grid[1]).toBe('#1^>v<#');
+    expect(rt.turnstiles).toEqual([{ x: 3, y: 2, arms: ['N'], linkGroup: 2 }]);
+  });
+});

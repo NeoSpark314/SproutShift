@@ -33,10 +33,46 @@ export function posEq(a: Pos, b: Pos): boolean {
 }
 
 /**
- * Extensible tile types. Future mechanics (e.g., 'ice', 'button', 'gate')
- * can be added here alongside rule hooks in rules.ts.
+ * Extensible tile types.
  */
-export type TileType = 'floor' | 'wall' | 'pit' | 'filled_pit' | 'exit';
+export type TileType =
+  | 'floor'
+  | 'wall'
+  | 'pit'
+  | 'filled_pit'
+  | 'exit'
+  | 'oneway_N'
+  | 'oneway_E'
+  | 'oneway_S'
+  | 'oneway_W';
+
+export function getOneWayDir(tile: TileType): Direction | null {
+  switch (tile) {
+    case 'oneway_N':
+      return 'N';
+    case 'oneway_E':
+      return 'E';
+    case 'oneway_S':
+      return 'S';
+    case 'oneway_W':
+      return 'W';
+    default:
+      return null;
+  }
+}
+
+export function oneWayTileForDir(dir: Direction): TileType {
+  switch (dir) {
+    case 'N':
+      return 'oneway_N';
+    case 'E':
+      return 'oneway_E';
+    case 'S':
+      return 'oneway_S';
+    case 'W':
+      return 'oneway_W';
+  }
+}
 
 /**
  * Extensible block kinds for future block mechanics (e.g., 'heavy', 'ice').
@@ -54,12 +90,15 @@ export interface TurnstileDef {
   readonly x: number;
   readonly y: number;
   readonly arms: readonly Direction[];
+  /** Optional link group (1, 2, ...). Linked turnstiles rotate in unison. */
+  readonly linkGroup?: number;
 }
 
 export interface Turnstile {
   readonly id: string;
   readonly pivot: Pos;
   readonly arms: readonly Direction[];
+  readonly linkGroup?: number;
 }
 
 export interface Player {
@@ -75,6 +114,7 @@ export interface LevelDef {
   readonly name: string;
   readonly subtitle?: string;
   readonly par?: number;
+  readonly difficulty?: number;
   readonly grid: readonly string[];
   readonly turnstiles?: readonly TurnstileDef[];
   readonly meta?: Readonly<Record<string, unknown>>;

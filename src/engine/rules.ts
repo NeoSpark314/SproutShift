@@ -5,7 +5,9 @@ import {
   DIR_DELTA,
   Direction,
   GameState,
+  getOneWayDir,
   MoveEvent,
+  oppositeDir,
   Player,
   Pos,
   posEq,
@@ -26,7 +28,22 @@ export function tileAt(state: GameState, pos: Pos): TileType {
 }
 
 export function isWalkableTile(tile: TileType): boolean {
-  return tile === 'floor' || tile === 'filled_pit' || tile === 'exit';
+  return (
+    tile === 'floor' ||
+    tile === 'filled_pit' ||
+    tile === 'exit' ||
+    getOneWayDir(tile) !== null
+  );
+}
+
+export function canEnterTile(tile: TileType, moveDir: Direction): boolean {
+  const arrow = getOneWayDir(tile);
+  return arrow === null || arrow === moveDir;
+}
+
+export function canLeaveTile(tile: TileType, moveDir: Direction): boolean {
+  const arrow = getOneWayDir(tile);
+  return arrow === null || oppositeDir(arrow) !== moveDir;
 }
 
 export function getTurnstileArmPos(t: Turnstile, arm: Direction): Pos {
@@ -106,31 +123,36 @@ function isCellFreeForBlock(
 function isCellClearForTurnstileSweep(
   state: GameState,
   pos: Pos,
-  rotatingTurnstileId: string,
-  vacatingPlayerPos: Pos,
+  rotatingIds: ReadonlySet<string>,
+  vacatingPlayerPos: Pos | null,
+  playerNextPos: Pos | null,
 ): boolean {
   if (!inBounds(state, pos)) return false;
   const tile = tileAt(state, pos);
-  // Turnstile arms can swing over pits, filled_pits, floor, and exits, but not walls.
+  // Turnstile arms can swing over floor, pits, filled_pits, one-way tiles, and exits, but not walls.
   if (tile === 'wall') return false;
 
   if (findBlockAt(state, pos)) return false;
 
   for (const t of state.turnstiles) {
-    if (t.id === rotatingTurnstileId) continue;
     if (posEq(t.pivot, pos)) return false;
+    if (rotatingIds.has(t.id)) continue;
     for (const arm of t.arms) {
       if (posEq(getTurnstileArmPos(t, arm), pos)) return false;
     }
   }
 
-  // Other active players block rotation; the pushing player's own vacating cell
-  // can be swept behind them in a revolving-door push.
   for (const p of state.players) {
     if (p.exited) continue;
-    if (posEq(p.pos, pos) && !posEq(p.pos, vacatingPlayerPos)) {
-      return false;
+    if (posEq(p.pos, pos)) {
+      if (!vacatingPlayerPos || !posEq(p.pos, vacatingPlayerPos)) {
+        return false;
+      }
     }
+  }
+
+  if (playerNextPos && posEq(playerNextPos, pos)) {
+    return false;
   }
 
   return true;
@@ -277,6 +299,11 @@ export function applyMove(
     return bump('bounds');
   }
 
+  const currentTile = tileAt(state, player.pos);
+  if (!canLeaveTile(currentTile, dir)) {
+    return bump('oneway');
+  }
+
   const targetTile = tileAt(state, target);
   if (targetTile === 'wall') {
     return bump('wall');
@@ -290,7 +317,7 @@ export function applyMove(
     return bump('player');
   }
 
-  // 1. Check for Turnstile Arm push
+  // 1. Check for Turnstile Arm push (supports linked/geared turnstile groups!)
   const armHit = findTurnstileArmAt(state, target);
   if (armHit) {
     const { turnstile, arm } = armHit;
@@ -299,64 +326,87 @@ export function applyMove(
       return bump('turnstile_parallel');
     }
 
-    // Check every arm's swept diagonal corner and destination cardinal cell
-    const rotatedArms: Direction[] = [];
-    for (const a of turnstile.arms) {
-      const nextArm = rotateDir(a, rot);
-      rotatedArms.push(nextArm);
-
-      const destCell = addPos(turnstile.pivot, DIR_DELTA[nextArm]);
-      const cornerCell = addPos(
-        addPos(turnstile.pivot, DIR_DELTA[a]),
-        DIR_DELTA[nextArm],
-      );
-
-      if (
-        !isCellClearForTurnstileSweep(state, cornerCell, turnstile.id, player.pos) ||
-        !isCellClearForTurnstileSweep(state, destCell, turnstile.id, player.pos)
-      ) {
-        return bump('turnstile_blocked');
-      }
+    if (!isWalkableTile(targetTile) || !canEnterTile(targetTile, dir)) {
+      return bump('oneway_or_pit');
     }
 
-    // Can the player step onto `target`, or does a trailing arm swing into `target`
-    // (revolving-door pass-through to `target + delta`)?
-    const trailingArmLandsOnTarget = rotatedArms.includes(arm);
+    const rotatingGroup =
+      turnstile.linkGroup !== undefined
+        ? state.turnstiles.filter((t) => t.linkGroup === turnstile.linkGroup)
+        : [turnstile];
+    const rotatingIds = new Set(rotatingGroup.map((t) => t.id));
+
+    const pushedRotatedArms = turnstile.arms.map((a) => rotateDir(a, rot));
+    const trailingArmLandsOnTarget = pushedRotatedArms.includes(arm);
     let finalPlayerPos = target;
     let passThrough: Pos | undefined;
 
-    if (!isWalkableTile(targetTile)) {
-      return bump('pit');
-    }
-
     if (trailingArmLandsOnTarget) {
+      if (!canLeaveTile(targetTile, dir)) {
+        return bump('oneway');
+      }
       const passTarget = addPos(target, delta);
       const passTile = tileAt(state, passTarget);
-      if (!isWalkableTile(passTile)) {
+      if (!isWalkableTile(passTile) || !canEnterTile(passTile, dir)) {
         return bump('turnstile_exit_blocked');
       }
-      // Note: passTarget is the pushed arm's sweep corner, already confirmed clear of
-      // walls/blocks/turnstiles/other players above.
       passThrough = target;
       finalPlayerPos = passTarget;
     }
 
-    const nextArms = sortDirections(rotatedArms);
-    const nextTurnstiles = state.turnstiles.map((t) =>
-      t.id === turnstile.id ? { ...t, arms: nextArms } : t,
-    );
+    // Validate every turnstile in the linked group
+    const rotatedArmsById = new Map<string, Direction[]>();
+    const claimedDestCells = new Set<string>();
+
+    for (const ts of rotatingGroup) {
+      const isPushed = ts.id === turnstile.id;
+      const nextArms: Direction[] = [];
+      for (const a of ts.arms) {
+        const nextArm = rotateDir(a, rot);
+        nextArms.push(nextArm);
+
+        const destCell = addPos(ts.pivot, DIR_DELTA[nextArm]);
+        const cornerCell = addPos(addPos(ts.pivot, DIR_DELTA[a]), DIR_DELTA[nextArm]);
+
+        const destKey = `${destCell.x},${destCell.y}`;
+        if (claimedDestCells.has(destKey)) {
+          return bump('turnstile_blocked');
+        }
+        claimedDestCells.add(destKey);
+
+        // The pushed turnstile's own trailing/leading arms coordinate with the moving player;
+        // any remotely linked turnstile must not hit the player's current or final tile.
+        const vacatingPos = isPushed ? player.pos : null;
+        const playerFinalCheck = isPushed ? null : finalPlayerPos;
+
+        if (
+          !isCellClearForTurnstileSweep(state, cornerCell, rotatingIds, vacatingPos, playerFinalCheck) ||
+          !isCellClearForTurnstileSweep(state, destCell, rotatingIds, vacatingPos, playerFinalCheck)
+        ) {
+          return bump('turnstile_blocked');
+        }
+      }
+      rotatedArmsById.set(ts.id, sortDirections(nextArms));
+    }
+
+    const nextTurnstiles = state.turnstiles.map((t) => {
+      const nextArms = rotatedArmsById.get(t.id);
+      return nextArms ? { ...t, arms: nextArms } : t;
+    });
     const nextPlayers = state.players.map((p, i) =>
       i === state.activePlayerIndex ? { ...p, pos: finalPlayerPos, facing: dir } : p,
     );
 
-    events.push({
-      type: 'turnstile_rotate',
-      turnstileId: turnstile.id,
-      pivot: turnstile.pivot,
-      fromArms: turnstile.arms,
-      toArms: nextArms,
-      rotation: rot,
-    });
+    for (const ts of rotatingGroup) {
+      events.push({
+        type: 'turnstile_rotate',
+        turnstileId: ts.id,
+        pivot: ts.pivot,
+        fromArms: ts.arms,
+        toArms: rotatedArmsById.get(ts.id)!,
+        rotation: rot,
+      });
+    }
     events.push({
       type: 'player_move',
       playerId: player.id,
@@ -383,10 +433,25 @@ export function applyMove(
   // 2. Check for Pushable Block
   const block = findBlockAt(state, target);
   if (block) {
+    // Player must be allowed to enter target tile (respecting one-way arrows)
+    if (!canEnterTile(targetTile, dir)) {
+      return bump('oneway');
+    }
+
+    // Block cells must obey one-way exit/enter constraints and destination clearance
+    for (const c of block.cells) {
+      if (!canLeaveTile(tileAt(state, c), dir)) {
+        return bump('block_oneway');
+      }
+    }
+
     const newCells = sortCells(block.cells.map((c) => addPos(c, delta)));
     for (const nc of newCells) {
       if (!isCellFreeForBlock(state, nc, block.id)) {
         return bump('block_blocked');
+      }
+      if (!canEnterTile(tileAt(state, nc), dir)) {
+        return bump('block_oneway');
       }
     }
 
@@ -450,9 +515,12 @@ export function applyMove(
     return { state: nextState, moved: true, events };
   }
 
-  // 3. Normal floor / filled_pit / exit step
+  // 3. Normal walkable step (floor / filled_pit / one-way / exit)
   if (!isWalkableTile(targetTile)) {
     return bump('pit');
+  }
+  if (!canEnterTile(targetTile, dir)) {
+    return bump('oneway');
   }
 
   const nextPlayers = state.players.map((p, i) =>
