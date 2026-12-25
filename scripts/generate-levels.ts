@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyzeLevel, PuzzleAnalysis } from '../src/engine/analyzer.ts';
+import {
+  analyzeLevel,
+  hasOptionalMechanismBypass,
+  PuzzleAnalysis,
+} from '../src/engine/analyzer.ts';
 import { parseLevel, serializeStateToLevel, sortDirections } from '../src/engine/parser.ts';
 import { applyMove, tileAt } from '../src/engine/rules.ts';
 import { solveLevel } from '../src/engine/solver.ts';
@@ -64,7 +68,7 @@ const PACKS: readonly PackConfig[] = [
     targetCount: 6,
     minMoves: 10,
     maxMoves: 38,
-    iterations: 24000,
+    iterations: 45000,
     seed: 271835,
     names: [
       'Slipstream',
@@ -1051,6 +1055,9 @@ function meetsPackCriteria(pack: PackConfig, a: PuzzleAnalysis): boolean {
   if (a.actionDensity < 0.24) return false;
   if (a.statesExplored < 25) return false;
 
+  // Hard anti-bypass gate: NEVER allow walking around the puzzle!
+  if (a.walkOnlyBypass) return false;
+
   // Strictly forbid uncrossed/cosmetic one-way arrows in EVERY pack!
   if (a.totalOneWayTiles > 0 && a.distinctOneWaysCrossed < a.totalOneWayTiles) {
     return false;
@@ -1062,7 +1069,12 @@ function meetsPackCriteria(pack: PackConfig, a: PuzzleAnalysis): boolean {
   if (pack.id === 'oneway') {
     return a.oneWayEssential && a.distinctOneWaysCrossed >= 1;
   }
-  return a.forcedSwitches >= 1 && (a.linkEssential || a.oneWayEssential);
+  // Master (2-sprout): strictly require TRUE cooperation (at least one sprout cannot solo!)
+  return (
+    a.coopRequired &&
+    a.forcedSwitches >= 1 &&
+    (a.linkEssential || a.oneWayEssential)
+  );
 }
 
 function getNicheKey(a: PuzzleAnalysis, lineage: number): string {
@@ -1158,6 +1170,8 @@ function generatePack(pack: PackConfig): ArchiveEntry[] {
       const sculpted = sculptAndPrune(entry.level, 55_000);
       const verified = analyzeLevel(sculpted, { maxStates: 65_000, checkEssentiality: true });
       if (!meetsPackCriteria(pack, verified)) continue;
+      // Strict per-mechanism freeze test: EVERY block & turnstile group must be truly un-bypassable!
+      if (hasOptionalMechanismBypass(sculpted, 30_000)) continue;
 
       const sig = `${sculpted.grid.join('|')}#${JSON.stringify(sculpted.turnstiles ?? [])}`;
       if (seenGrids.has(sig)) continue;

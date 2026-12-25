@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeLevel } from '../src/engine/analyzer.ts';
+import {
+  analyzeLevel,
+  checkCoopRequired,
+  hasOptionalMechanismBypass,
+  hasWalkOnlyBypass,
+} from '../src/engine/analyzer.ts';
+import { parseLevel } from '../src/engine/parser.ts';
 import { solveLevel } from '../src/engine/solver.ts';
 import { ALL_LEVELS, GENERATED_LEVELS, WORLDS } from '../src/levels/index.ts';
 
@@ -29,12 +35,17 @@ describe('All Levels Integrity (Campaign + Generated Lab)', () => {
   });
 
   for (const level of ALL_LEVELS) {
-    it(`[${level.id}] ${level.name} is solvable, matches exact par, and uses every piece`, () => {
+    it(`[${level.id}] ${level.name} is solvable, matches exact par, has no bypasses, and uses every piece`, () => {
       const res = solveLevel(level, { maxStates: 250_000 });
       expect(res.solvable).toBe(true);
       expect(res.optimalMoves).toBe(level.par);
       expect(res.diagnostics?.unusedBlocks).toEqual([]);
       expect(res.diagnostics?.unusedTurnstiles).toEqual([]);
+      expect(hasWalkOnlyBypass(level)).toBe(false);
+      expect(hasOptionalMechanismBypass(level)).toBe(false);
+      if (parseLevel(level).players.length >= 2) {
+        expect(checkCoopRequired(level)).toBe(true);
+      }
     });
   }
 });

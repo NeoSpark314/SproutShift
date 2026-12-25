@@ -1,3 +1,8 @@
+import {
+  checkCoopRequired,
+  hasOptionalMechanismBypass,
+  hasWalkOnlyBypass,
+} from '../src/engine/analyzer.ts';
 import { parseLevel } from '../src/engine/parser.ts';
 import { formatSolution, solveLevel } from '../src/engine/solver.ts';
 import { ALL_LEVELS } from '../src/levels/index.ts';
@@ -35,6 +40,17 @@ for (const level of ALL_LEVELS) {
     if (res.diagnostics.unusedTurnstiles.length) {
       unused.push(`unused turnstiles: ${res.diagnostics.unusedTurnstiles.join(',')}`);
     }
+  }
+  if (hasWalkOnlyBypass(level)) {
+    unused.push('WALK-ONLY BYPASS!');
+    hasErrors = true;
+  } else if (hasOptionalMechanismBypass(level)) {
+    unused.push('OPTIONAL MECHANISM BYPASS!');
+    hasErrors = true;
+  }
+  if (multi && !checkCoopRequired(level)) {
+    unused.push('NO COOP REQUIRED (both can solo)');
+    hasErrors = true;
   }
 
   const warnTag = unused.length ? `  [⚠ ${unused.join('; ')}]` : '';

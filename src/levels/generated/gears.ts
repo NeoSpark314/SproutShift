@@ -2,23 +2,23 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
-  // Score: 106.3 | Diff: 34 | States: 53 | Density: 30% | Symmetry: 100%
+  // Score: 105.4 | Diff: 32 | States: 34 | Density: 30% | Symmetry: 100%
   {
     id: 'gen-gears-01-coupled-shaft',
     world: 5,
     name: 'Coupled Shaft',
     par: 10,
-    difficulty: 34,
+    difficulty: 32,
     grid: [
-      '##########',
-      '#....#...#',
-      '#.*....*E#',
-      '#1...#...#',
-      '##########',
+      '#########',
+      '#...#...#',
+      '#1*...*E#',
+      '#...#...#',
+      '#########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['S'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['W'], linkGroup: 1 },
     ],
   },
   // Score: 114.5 | Diff: 36 | States: 62 | Density: 36% | Symmetry: 96%
@@ -82,11 +82,30 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
       { x: 8, y: 3, arms: ['N', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 124.3 | Diff: 44 | States: 266 | Density: 46% | Symmetry: 100%
+  // Score: 108.4 | Diff: 40 | States: 47 | Density: 25% | Symmetry: 92%
   {
     id: 'gen-gears-05-sync-gallery',
     world: 5,
     name: 'Sync Gallery',
+    par: 16,
+    difficulty: 40,
+    grid: [
+      '##########',
+      '#1#.....~#',
+      '#.*....*E#',
+      '#........#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['W'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+    ],
+  },
+  // Score: 124.3 | Diff: 44 | States: 266 | Density: 46% | Symmetry: 100%
+  {
+    id: 'gen-gears-06-grand-clockwork',
+    world: 5,
+    name: 'Grand Clockwork',
     par: 13,
     difficulty: 44,
     grid: [
@@ -101,25 +120,6 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     turnstiles: [
       { x: 3, y: 3, arms: ['N', 'E', 'S'], linkGroup: 1 },
       { x: 7, y: 3, arms: ['N', 'E', 'W'], linkGroup: 1 },
-    ],
-  },
-  // Score: 115.2 | Diff: 46 | States: 144 | Density: 35% | Symmetry: 100%
-  {
-    id: 'gen-gears-06-grand-clockwork',
-    world: 5,
-    name: 'Grand Clockwork',
-    par: 17,
-    difficulty: 46,
-    grid: [
-      '##########',
-      '#1B..#.~E#',
-      '#.*....*.#',
-      '#..A~#...#',
-      '##########',
-    ],
-    turnstiles: [
-      { x: 2, y: 2, arms: ['E'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['W'], linkGroup: 1 },
     ],
   },
 ];

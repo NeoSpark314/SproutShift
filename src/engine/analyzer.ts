@@ -1,7 +1,7 @@
 import { parseLevel } from './parser.ts';
 import { applyMove, tileAt } from './rules.ts';
-import { solveLevel, SolveOptions, SolveResult } from './solver.ts';
-import { DIR_DELTA, Direction, getOneWayDir, LevelDef } from './types.ts';
+import { hashGameState, solveLevel, SolveOptions, SolveResult, solveState } from './solver.ts';
+import { DIR_DELTA, Direction, DIRECTIONS, GameState, getOneWayDir, LevelDef } from './types.ts';
 
 export interface PuzzleAnalysis {
   readonly solvable: boolean;
@@ -29,6 +29,10 @@ export interface PuzzleAnalysis {
   readonly aestheticScore: number;
   readonly linkEssential: boolean;
   readonly oneWayEssential: boolean;
+  /** True if ALL players can reach the exit by plain walking (no block pushes or turnstile rotations). */
+  readonly walkOnlyBypass: boolean;
+  /** For multi-sprout levels: true if at least one sprout CANNOT reach the exit without the other's help. */
+  readonly coopRequired: boolean;
   readonly interestingness: number;
   readonly difficulty: number;
   readonly solveResult: SolveResult;
@@ -77,6 +81,132 @@ function computeSymmetryAndChunkiness(level: LevelDef): {
   return { symmetryScore, chunkinessScore };
 }
 
+/**
+ * Returns true if the level can be solved using ONLY plain walking / auto-gliding,
+ * without pushing any block or rotating any turnstile.
+ */
+export function hasWalkOnlyBypass(level: LevelDef, maxStates = 15_000): boolean {
+  const initial = parseLevel(level);
+  if (initial.status === 'won') return true;
+
+  const visited = new Set<string>([hashGameState(initial)]);
+  const queue: GameState[] = [initial];
+  let head = 0;
+
+  while (head < queue.length) {
+    const state = queue[head++];
+    for (let pIdx = 0; pIdx < state.players.length; pIdx++) {
+      if (state.players[pIdx].exited) continue;
+      const active =
+        state.activePlayerIndex === pIdx ? state : { ...state, activePlayerIndex: pIdx };
+      for (let dIdx = 0; dIdx < DIRECTIONS.length; dIdx++) {
+        const res = applyMove(active, DIRECTIONS[dIdx]);
+        if (!res.moved) continue;
+        // Disallow any mechanic interaction (block push or turnstile rotation)
+        if (
+          res.events.some((e) => e.type === 'block_push' || e.type === 'turnstile_rotate')
+        ) {
+          continue;
+        }
+        if (res.state.status === 'won') return true;
+        const key = hashGameState(res.state);
+        if (!visited.has(key)) {
+          visited.add(key);
+          if (visited.size > maxStates) return false;
+          queue.push(res.state);
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * For multi-character levels, checks whether at least one sprout is strictly unable to reach
+ * the exit solo (i.e. removing the other sprout makes it unsolvable).
+ */
+export function checkCoopRequired(level: LevelDef, maxStates = 25_000): boolean {
+  const initial = parseLevel(level);
+  if (initial.players.length < 2) return false;
+
+  for (let i = 0; i < initial.players.length; i++) {
+    const soloState: GameState = {
+      ...initial,
+      players: [initial.players[i]],
+      activePlayerIndex: 0,
+    };
+    const soloRes = solveState(soloState, { maxStates });
+    if (!soloRes.solvable && !soloRes.exhausted) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Ensures no single pushable block or turnstile can simply be frozen solid as a wall
+ * while still leaving the puzzle solvable (prevents optional "shortcut-only" pieces).
+ */
+export function hasOptionalMechanismBypass(level: LevelDef, maxStates = 20_000): boolean {
+  const initial = parseLevel(level);
+  if (initial.blocks.length === 0 && initial.turnstiles.length === 0) return false;
+  if (hasWalkOnlyBypass(level, maxStates)) return true;
+
+  // Test freezing each turnstile group (all members of a linkGroup, or a single unlinked turnstile)
+  const testedGroups = new Set<string>();
+  for (const t of initial.turnstiles) {
+    const groupKey = t.linkGroup !== undefined ? `G${t.linkGroup}` : t.id;
+    if (testedGroups.has(groupKey)) continue;
+    testedGroups.add(groupKey);
+
+    const groupMembers =
+      t.linkGroup !== undefined
+        ? initial.turnstiles.filter((x) => x.linkGroup === t.linkGroup)
+        : [t];
+    const memberIds = new Set(groupMembers.map((x) => x.id));
+
+    const tiles = [...initial.tiles];
+    for (const m of groupMembers) {
+      tiles[m.pivot.y * initial.width + m.pivot.x] = 'wall';
+      for (const a of m.arms) {
+        const ax = m.pivot.x + DIR_DELTA[a].x;
+        const ay = m.pivot.y + DIR_DELTA[a].y;
+        if (ax >= 0 && ax < initial.width && ay >= 0 && ay < initial.height) {
+          tiles[ay * initial.width + ax] = 'wall';
+        }
+      }
+    }
+    const frozenState: GameState = {
+      ...initial,
+      tiles,
+      turnstiles: initial.turnstiles.filter((x) => !memberIds.has(x.id)),
+    };
+    const frozenRes = solveState(frozenState, { maxStates });
+    if (frozenRes.solvable) {
+      return true;
+    }
+  }
+
+  // Test freezing each block as solid walls
+  for (const b of initial.blocks) {
+    const tiles = [...initial.tiles];
+    for (const c of b.cells) {
+      tiles[c.y * initial.width + c.x] = 'wall';
+    }
+    const frozenState: GameState = {
+      ...initial,
+      tiles,
+      blocks: initial.blocks.filter((x) => x.id !== b.id),
+    };
+    const frozenRes = solveState(frozenState, { maxStates });
+    if (frozenRes.solvable) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export interface AnalyzeOptions extends SolveOptions {
   /** Also test whether linkGroups / one-way arrows strictly affect optimal solution. */
   readonly checkEssentiality?: boolean;
@@ -115,6 +245,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
       aestheticScore,
       linkEssential: false,
       oneWayEssential: false,
+      walkOnlyBypass: false,
+      coopRequired: false,
       interestingness: 0,
       difficulty: 0,
       solveResult,
@@ -219,8 +351,14 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
 
   let linkEssential = false;
   let oneWayEssential = false;
+  let walkOnlyBypass = false;
+  let coopRequired = false;
 
   if (options.checkEssentiality) {
+    walkOnlyBypass = hasWalkOnlyBypass(level, Math.min(maxStates, 15_000));
+    if (parseLevel(level).players.length >= 2) {
+      coopRequired = checkCoopRequired(level, Math.min(maxStates, 25_000));
+    }
     // Check if removing linkGroups changes optimalMoves or breaks the intended constraint
     const hasLinked = (level.turnstiles ?? []).some((t) => t.linkGroup !== undefined);
     if (hasLinked && linkedSpins > 0) {
@@ -364,6 +502,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     aestheticScore,
     linkEssential,
     oneWayEssential,
+    walkOnlyBypass,
+    coopRequired,
     interestingness,
     difficulty,
     solveResult,
