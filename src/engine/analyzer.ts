@@ -16,6 +16,7 @@ export interface PuzzleAnalysis {
   readonly overhangEvents: number;
   readonly turnstileSpins: number;
   readonly linkedSpins: number;
+  readonly distinctLinkGroupsUsed: number;
   readonly multiSpinTurnstiles: number;
   readonly revolvingPasses: number;
   readonly oneWayCrossings: number;
@@ -232,6 +233,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
       overhangEvents: 0,
       turnstileSpins: 0,
       linkedSpins: 0,
+      distinctLinkGroupsUsed: 0,
       multiSpinTurnstiles: 0,
       revolvingPasses: 0,
       oneWayCrossings: 0,
@@ -270,6 +272,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
 
   const blockDirs = new Map<string, Set<Direction>>();
   const turnstileCounts = new Map<string, number>();
+  const usedLinkGroups = new Set<number>();
   let lastPlayerIndex = state.activePlayerIndex;
 
   for (let i = 0; i < solution.length; i++) {
@@ -309,6 +312,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         rotEventsThisStep++;
         stepHasAction = true;
         turnstileCounts.set(ev.turnstileId, (turnstileCounts.get(ev.turnstileId) ?? 0) + 1);
+        const ts = activeState.turnstiles.find((t) => t.id === ev.turnstileId);
+        if (ts?.linkGroup !== undefined) usedLinkGroups.add(ts.linkGroup);
       } else if (ev.type === 'player_move') {
         if (ev.passThrough && !ev.glidedTiles?.length) {
           revolvingPasses++;
@@ -443,6 +448,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         ? 14 + (optimalMoves - 8) * 0.75
         : Math.max(10, 33 - (optimalMoves - 34) * 0.9);
 
+  const distinctLinkGroupsUsed = usedLinkGroups.size;
   let interestingness =
     moveSweetSpot +
     actionDensity * 30 +
@@ -451,6 +457,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     multiSpinTurnstiles * 9 +
     Math.min(12, overhangEvents * 4) +
     Math.min(14, linkedSpins * 4.5) +
+    (distinctLinkGroupsUsed >= 2 ? 16 : 0) +
     Math.min(10, revolvingPasses * 3.5) +
     Math.min(10, oneWayCrossings * 3) +
     Math.min(18, forcedSwitches * 6.5) +
@@ -472,6 +479,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     Math.min(16, forcedSwitches * 3.5) +
     (overhangEvents > 0 ? 5 : 0) +
     (linkEssential ? 7 : 0) +
+    (distinctLinkGroupsUsed >= 2 ? 7 : 0) +
     (oneWayEssential ? 6 : 0) -
     10;
   const difficulty = Math.max(1, Math.min(99, Math.round(rawDifficulty)));
@@ -489,6 +497,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     overhangEvents,
     turnstileSpins,
     linkedSpins,
+    distinctLinkGroupsUsed,
     multiSpinTurnstiles,
     revolvingPasses,
     oneWayCrossings,

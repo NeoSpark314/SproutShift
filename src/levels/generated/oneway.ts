@@ -2,35 +2,70 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
-  // Score: 86.1 | Diff: 27 | States: 27 | Density: 36% | Symmetry: 100%
+  // Score: 95.1 | Diff: 28 | Size: 10x6 | States: 33 | Gears: 0 | Symmetry: 88%
   {
     id: 'gen-oneway-01-slipstream',
     world: 6,
     name: 'Slipstream',
-    par: 11,
-    difficulty: 27,
+    par: 12,
+    difficulty: 28,
     grid: [
-      '#########',
-      '#..1#..E#',
-      '#.*.#...#',
-      '#..>....#',
-      '#########',
-    ],
-    turnstiles: [
-      { x: 2, y: 2, arms: ['N'] },
+      '##########',
+      '##...1#.##',
+      '#..<.#...#',
+      '#...##..E#',
+      '#...AA..~#',
+      '##########',
     ],
   },
-  // Score: 86.3 | Diff: 32 | States: 67 | Density: 31% | Symmetry: 100%
+  // Score: 84.8 | Diff: 28 | Size: 10x5 | States: 28 | Gears: 0 | Symmetry: 92%
   {
     id: 'gen-oneway-02-diode-gate',
     world: 6,
     name: 'Diode Gate',
-    par: 13,
-    difficulty: 32,
+    par: 12,
+    difficulty: 28,
+    grid: [
+      '##########',
+      '#..1.#..E#',
+      '#.*.##...#',
+      '#..>.....#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['N', 'W'] },
+    ],
+  },
+  // Score: 85.1 | Diff: 29 | Size: 9x5 | States: 38 | Gears: 0 | Symmetry: 100%
+  {
+    id: 'gen-oneway-03-no-return',
+    world: 6,
+    name: 'No Return',
+    par: 12,
+    difficulty: 29,
     grid: [
       '#########',
-      '#...<...#',
-      '#1*.#.*E#',
+      '#.......#',
+      '#.*.#.*E#',
+      '#..1<...#',
+      '#########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['E', 'S'] },
+      { x: 6, y: 2, arms: ['N', 'W'] },
+    ],
+  },
+  // Score: 99.8 | Diff: 37 | Size: 9x5 | States: 63 | Gears: 0 | Symmetry: 100%
+  {
+    id: 'gen-oneway-04-check-valve',
+    world: 6,
+    name: 'Check Valve',
+    par: 13,
+    difficulty: 37,
+    grid: [
+      '#########',
+      '#...<.E.#',
+      '#1*.#.*.#',
       '#.......#',
       '#########',
     ],
@@ -39,73 +74,139 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
       { x: 6, y: 2, arms: ['S', 'W'] },
     ],
   },
-  // Score: 88.9 | Diff: 34 | States: 38 | Density: 45% | Symmetry: 90%
+  // Score: 89.6 | Diff: 37 | Size: 9x6 | States: 77 | Gears: 0 | Symmetry: 100%
   {
-    id: 'gen-oneway-03-no-return',
-    world: 6,
-    name: 'No Return',
-    par: 11,
-    difficulty: 34,
-    grid: [
-      '#########',
-      '#....~~E#',
-      '#.AA#...#',
-      '#1>..#..#',
-      '#########',
-    ],
-  },
-  // Score: 79.7 | Diff: 34 | States: 244 | Density: 29% | Symmetry: 87%
-  {
-    id: 'gen-oneway-04-eddy-loop',
+    id: 'gen-oneway-05-eddy-loop',
     world: 6,
     name: 'Eddy Loop',
-    par: 14,
-    difficulty: 34,
+    par: 16,
+    difficulty: 37,
     grid: [
-      '############',
-      '#.A...>....#',
-      '#1*...#....#',
-      '#.....#....#',
-      '##.######.E#',
-      '#.....#....#',
-      '#..........#',
-      '############',
-    ],
-    turnstiles: [
-      { x: 2, y: 2, arms: ['E', 'S'] },
+      '#########',
+      '#.1.~...#',
+      '#...#...#',
+      '#..A#...#',
+      '#..B>..E#',
+      '#########',
     ],
   },
-  // Score: 100.1 | Diff: 47 | States: 182 | Density: 41% | Symmetry: 94%
+  // Score: 105 | Diff: 41 | Size: 10x6 | States: 101 | Gears: 0 | Symmetry: 100%
   {
-    id: 'gen-oneway-05-valve-court',
+    id: 'gen-oneway-06-tide-switch',
+    world: 6,
+    name: 'Tide Switch',
+    par: 19,
+    difficulty: 41,
+    grid: [
+      '##########',
+      '#....A~<.#',
+      '#....#...#',
+      '#....#.*E#',
+      '#.1......#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 7, y: 3, arms: ['N', 'S', 'W'] },
+    ],
+  },
+  // Score: 96 | Diff: 42 | Size: 11x7 | States: 207 | Gears: 0 | Symmetry: 91%
+  {
+    id: 'gen-oneway-07-valve-court',
     world: 6,
     name: 'Valve Court',
     par: 17,
-    difficulty: 47,
+    difficulty: 42,
+    grid: [
+      '###########',
+      '#.......~E#',
+      '#..#...#..#',
+      '#..#...#..#',
+      '#.1#.B.####',
+      '#....>....#',
+      '###########',
+    ],
+  },
+  // Score: 97.9 | Diff: 44 | Size: 9x6 | States: 281 | Gears: 0 | Symmetry: 100%
+  {
+    id: 'gen-oneway-08-crossflow',
+    world: 6,
+    name: 'Crossflow',
+    par: 17,
+    difficulty: 44,
+    grid: [
+      '#########',
+      '#...#...#',
+      '#.1.#...#',
+      '#ABv#..E#',
+      '#....~..#',
+      '#########',
+    ],
+  },
+  // Score: 100.3 | Diff: 44 | Size: 12x7 | States: 263 | Gears: 0 | Symmetry: 96%
+  {
+    id: 'gen-oneway-09-sluice-tower',
+    world: 6,
+    name: 'Sluice Tower',
+    par: 18,
+    difficulty: 44,
+    grid: [
+      '############',
+      '#...#......#',
+      '#.A.#..#...#',
+      '#...#..#...#',
+      '#.1.#..#...#',
+      '#....>~...E#',
+      '############',
+    ],
+  },
+  // Score: 100.8 | Diff: 46 | Size: 10x6 | States: 139 | Gears: 0 | Symmetry: 94%
+  {
+    id: 'gen-oneway-10-ring-current',
+    world: 6,
+    name: 'Ring Current',
+    par: 17,
+    difficulty: 46,
     grid: [
       '##########',
       '#.....~~E#',
-      '#^.1.#...#',
+      '#.^1v#...#',
       '#.AA.#...#',
       '#....#...#',
       '##########',
     ],
   },
-  // Score: 104.4 | Diff: 52 | States: 330 | Density: 46% | Symmetry: 96%
+  // Score: 96.3 | Diff: 50 | Size: 11x7 | States: 302 | Gears: 0 | Symmetry: 100%
   {
-    id: 'gen-oneway-06-current-citadel',
+    id: 'gen-oneway-11-lock-cascade',
+    world: 6,
+    name: 'Lock Cascade',
+    par: 22,
+    difficulty: 50,
+    grid: [
+      '###########',
+      '#.1#...#.E#',
+      '#..#...#..#',
+      '#..#...#..#',
+      '#..#.A.#..#',
+      '#.>.....~.#',
+      '###########',
+    ],
+  },
+  // Score: 97.9 | Diff: 56 | Size: 11x7 | States: 502 | Gears: 0 | Symmetry: 100%
+  {
+    id: 'gen-oneway-12-current-citadel',
     world: 6,
     name: 'Current Citadel',
-    par: 24,
-    difficulty: 52,
+    par: 26,
+    difficulty: 56,
     grid: [
-      '#############',
-      '#.1.>...#...#',
-      '#...#...#...#',
-      '#...#...#...#',
-      '#...#A..#...#',
-      '#.......~..E#',
-      '#############',
+      '###########',
+      '#.<.......#',
+      '#.#..#..#.#',
+      '#BA..#....#',
+      '#.#1.#..#.#',
+      '#E~.......#',
+      '###########',
     ],
   },
 ];

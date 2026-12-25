@@ -2,11 +2,30 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
-  // Score: 105.4 | Diff: 32 | States: 34 | Density: 30% | Symmetry: 100%
+  // Score: 104.9 | Diff: 31 | Size: 9x5 | States: 27 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-01-coupled-shaft',
     world: 5,
     name: 'Coupled Shaft',
+    par: 10,
+    difficulty: 31,
+    grid: [
+      '#########',
+      '#...#..E#',
+      '#.*...*.#',
+      '#1..#...#',
+      '#########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 105.3 | Diff: 32 | Size: 9x5 | States: 32 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-02-teal-twin',
+    world: 5,
+    name: 'Teal Twin',
     par: 10,
     difficulty: 32,
     grid: [
@@ -17,109 +36,218 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
       '#########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'E'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 114.5 | Diff: 36 | States: 62 | Density: 36% | Symmetry: 96%
-  {
-    id: 'gen-gears-02-teal-twin',
-    world: 5,
-    name: 'Teal Twin',
-    par: 11,
-    difficulty: 36,
-    grid: [
-      '############',
-      '#...#..#...#',
-      '#...~......#',
-      '#.1.*..*...#',
-      '#.....#...E#',
-      '#...#..#...#',
-      '############',
-    ],
-    turnstiles: [
-      { x: 4, y: 3, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 7, y: 3, arms: ['E', 'S'], linkGroup: 1 },
-    ],
-  },
-  // Score: 109.1 | Diff: 37 | States: 49 | Density: 31% | Symmetry: 100%
+  // Score: 111.6 | Diff: 34 | Size: 9x5 | States: 39 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-03-remote-latch',
     world: 5,
     name: 'Remote Latch',
-    par: 13,
-    difficulty: 37,
+    par: 11,
+    difficulty: 34,
     grid: [
-      '##########',
-      '#....#..E#',
-      '#.*....*.#',
-      '#..1.#...#',
-      '##########',
+      '#########',
+      '#1..#...#',
+      '#.*...*E#',
+      '#...#...#',
+      '#########',
     ],
     turnstiles: [
       { x: 2, y: 2, arms: ['W'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 115.3 | Diff: 39 | States: 96 | Density: 25% | Symmetry: 96%
+  // Score: 109.3 | Diff: 35 | Size: 10x5 | States: 41 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-04-gearbox-lock',
     world: 5,
     name: 'Gearbox Lock',
     par: 12,
-    difficulty: 39,
-    grid: [
-      '#############',
-      '#...#...#...#',
-      '#....#......#',
-      '#1..*...*...#',
-      '#..........E#',
-      '#...#...#...#',
-      '#############',
-    ],
-    turnstiles: [
-      { x: 4, y: 3, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 8, y: 3, arms: ['N', 'S', 'W'], linkGroup: 1 },
-    ],
-  },
-  // Score: 108.4 | Diff: 40 | States: 47 | Density: 25% | Symmetry: 92%
-  {
-    id: 'gen-gears-05-sync-gallery',
-    world: 5,
-    name: 'Sync Gallery',
-    par: 16,
-    difficulty: 40,
+    difficulty: 35,
     grid: [
       '##########',
-      '#1#.....~#',
-      '#.*....*E#',
+      '#1...#..E#',
+      '#.*....*.#',
+      '#....#...#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
+    ],
+  },
+  // Score: 112.7 | Diff: 36 | Size: 10x5 | States: 37 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-05-pinion-gate',
+    world: 5,
+    name: 'Pinion Gate',
+    par: 13,
+    difficulty: 36,
+    grid: [
+      '##########',
+      '#....#..E#',
+      '#.*....*.#',
+      '#1...#...#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['N', 'E', 'S', 'W'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
+    ],
+  },
+  // Score: 112.1 | Diff: 37 | Size: 9x8 | States: 62 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-06-sync-gallery',
+    world: 5,
+    name: 'Sync Gallery',
+    par: 12,
+    difficulty: 37,
+    grid: [
+      '#########',
+      '#......1#',
+      '###.*.###',
+      '#.......#',
+      '#....AA.#',
+      '###.*.###',
+      '#..~E...#',
+      '#########',
+    ],
+    turnstiles: [
+      { x: 4, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 4, y: 5, arms: ['W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 119.6 | Diff: 39 | Size: 11x8 | States: 136 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-07-vertical-drive',
+    world: 5,
+    name: 'Vertical Drive',
+    par: 11,
+    difficulty: 39,
+    grid: [
+      '###########',
+      '#..1AA....#',
+      '####.*.####',
+      '#.........#',
+      '#.........#',
+      '####.*.####',
+      '#...~E....#',
+      '###########',
+    ],
+    turnstiles: [
+      { x: 5, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 5, y: 5, arms: ['N', 'W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 112.9 | Diff: 41 | Size: 10x8 | States: 55 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-08-twin-spindle',
+    world: 5,
+    name: 'Twin Spindle',
+    par: 16,
+    difficulty: 41,
+    grid: [
+      '##########',
+      '#..1....E#',
+      '####.*.###',
+      '#........#',
+      '#........#',
+      '####A*.###',
       '#........#',
       '##########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['W'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+      { x: 5, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
+      { x: 5, y: 5, arms: ['N', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 124.3 | Diff: 44 | States: 266 | Density: 46% | Symmetry: 100%
+  // Score: 113.7 | Diff: 47 | Size: 10x5 | States: 139 | Gears: 1 | Symmetry: 100%
   {
-    id: 'gen-gears-06-grand-clockwork',
+    id: 'gen-gears-09-countershaft',
     world: 5,
-    name: 'Grand Clockwork',
-    par: 13,
-    difficulty: 44,
+    name: 'Countershaft',
+    par: 18,
+    difficulty: 47,
     grid: [
-      '###########',
-      '#.~#...#.E#',
-      '#1A...~...#',
-      '#B.*...*..#',
-      '#.........#',
-      '#..#...#..#',
-      '###########',
+      '##########',
+      '#.A..#.~E#',
+      '#1*....*.#',
+      '#....#...#',
+      '##########',
     ],
     turnstiles: [
-      { x: 3, y: 3, arms: ['N', 'E', 'S'], linkGroup: 1 },
-      { x: 7, y: 3, arms: ['N', 'E', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['S'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 125.5 | Diff: 55 | Size: 12x7 | States: 249 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-10-clockwork-tower',
+    world: 5,
+    name: 'Clockwork Tower',
+    par: 18,
+    difficulty: 55,
+    grid: [
+      '############',
+      '#...#..#~~E#',
+      '#....AA....#',
+      '#...*..*...#',
+      '#..........#',
+      '#..1#..#...#',
+      '############',
+    ],
+    turnstiles: [
+      { x: 4, y: 3, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 7, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 136.9 | Diff: 57 | Size: 10x9 | States: 214 | Gears: 2 | Symmetry: 93%
+  {
+    id: 'gen-gears-11-meshed-sanctum',
+    world: 5,
+    name: 'Meshed Sanctum',
+    par: 19,
+    difficulty: 57,
+    grid: [
+      '##########',
+      '#.1..AA..#',
+      '#.*..#.*.#',
+      '#....#...#',
+      '#.######.#',
+      '#....#...#',
+      '#.*....*.#',
+      '#...#E...#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 7, y: 6, arms: ['N', 'E', 'S'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['S', 'W'], linkGroup: 2 },
+      { x: 2, y: 6, arms: ['N', 'E', 'W'], linkGroup: 2 },
+    ],
+  },
+  // Score: 136.2 | Diff: 73 | Size: 10x8 | States: 1354 | Gears: 1 | Symmetry: 100%
+  {
+    id: 'gen-gears-12-grand-clockwork',
+    world: 5,
+    name: 'Grand Clockwork',
+    par: 28,
+    difficulty: 73,
+    grid: [
+      '##########',
+      '#.......1#',
+      '####.*.###',
+      '#..A.....#',
+      '#.B......#',
+      '####.*.###',
+      '#...~E~..#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 5, y: 2, arms: ['W'], linkGroup: 1 },
+      { x: 5, y: 5, arms: ['N'], linkGroup: 1 },
     ],
   },
 ];
