@@ -3,7 +3,7 @@ import { GameSession } from '../engine/session.ts';
 import { Direction, LevelDef, MoveEvent, posEq } from '../engine/types.ts';
 import { attachKeyboardControls } from '../input/keyboard.ts';
 import { attachSwipeControls } from '../input/touch.ts';
-import { CAMPAIGN_LEVELS, getWorldInfo } from '../levels/index.ts';
+import { ALL_LEVELS, getWorldInfo } from '../levels/index.ts';
 import { GameRenderer } from '../render/renderer.ts';
 import { PLAYER_PALETTES } from '../render/themes.ts';
 import { loadProgress, recordLevelClear, SaveData, saveProgress } from '../storage/progress.ts';
@@ -207,7 +207,7 @@ export class GameView {
     this.clearAdvanceTimer();
     this.customLevel = isCustom ? level : null;
     if (!isCustom) {
-      const idx = CAMPAIGN_LEVELS.findIndex((l) => l.id === level.id);
+      const idx = ALL_LEVELS.findIndex((l) => l.id === level.id);
       if (idx >= 0) this.currentIndex = idx;
       this.saveData.lastLevelId = level.id;
       saveProgress(this.saveData);
@@ -223,8 +223,8 @@ export class GameView {
   private stepLevel(delta: number): void {
     if (this.customLevel) return;
     const nextIdx = this.currentIndex + delta;
-    if (nextIdx < 0 || nextIdx >= CAMPAIGN_LEVELS.length) return;
-    this.loadLevel(CAMPAIGN_LEVELS[nextIdx], false);
+    if (nextIdx < 0 || nextIdx >= ALL_LEVELS.length) return;
+    this.loadLevel(ALL_LEVELS[nextIdx], false);
   }
 
   private handleMove(dir: Direction): void {
@@ -243,22 +243,26 @@ export class GameView {
   private onLevelCleared(moves: number): void {
     this.transitioning = true;
 
+    const curWorld = getWorldInfo(this.session.level.world);
+    const nextCandidate = !this.customLevel ? ALL_LEVELS[this.currentIndex + 1] : undefined;
+    const hasNext =
+      Boolean(nextCandidate) &&
+      getWorldInfo(nextCandidate!.world).category === curWorld.category;
+
     if (!this.customLevel) {
       this.saveData = recordLevelClear(this.saveData, this.session.level.id, moves);
-      const nextLevel = CAMPAIGN_LEVELS[this.currentIndex + 1];
-      if (nextLevel) {
-        this.saveData.lastLevelId = nextLevel.id;
+      if (hasNext && nextCandidate) {
+        this.saveData.lastLevelId = nextCandidate.id;
         saveProgress(this.saveData);
       }
     }
 
     // Seamless auto-advance without any dialog!
-    const hasNext = !this.customLevel && this.currentIndex < CAMPAIGN_LEVELS.length - 1;
     this.advanceTimer = window.setTimeout(() => {
       this.stageWrapEl.classList.add('stage-fade-out');
       this.advanceTimer = window.setTimeout(() => {
-        if (hasNext) {
-          this.loadLevel(CAMPAIGN_LEVELS[this.currentIndex + 1], false);
+        if (hasNext && nextCandidate) {
+          this.loadLevel(nextCandidate, false);
         } else {
           this.callbacks.onOpenMenu(true);
         }
@@ -344,9 +348,12 @@ export class GameView {
     if (this.customLevel) {
       this.levelLabelEl.textContent = level.name;
     } else {
-      const worldLevels = CAMPAIGN_LEVELS.filter((l) => l.world === level.world);
+      const worldLevels = ALL_LEVELS.filter((l) => l.world === level.world);
       const posInWorld = worldLevels.findIndex((l) => l.id === level.id) + 1;
-      this.levelLabelEl.textContent = `${level.world}-${posInWorld} · ${level.name}`;
+      const worldInfo = getWorldInfo(level.world);
+      const prefix =
+        worldInfo.category === 'generated' ? `Lab ${level.world - 4}-${posInWorld}` : `${level.world}-${posInWorld}`;
+      this.levelLabelEl.textContent = `${prefix} · ${level.name}`;
     }
 
     this.soundBtn.textContent = this.audio.isMuted ? '🔇' : '🔊';

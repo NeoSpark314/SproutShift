@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { solveLevel } from '../src/engine/solver.ts';
-import { CAMPAIGN_LEVELS } from '../src/levels/index.ts';
+import { ALL_LEVELS, GENERATED_LEVELS, WORLDS } from '../src/levels/index.ts';
 
-describe('Campaign Levels Integrity', () => {
-  it('has unique level IDs across the entire campaign', () => {
-    const ids = new Set(CAMPAIGN_LEVELS.map((l) => l.id));
-    expect(ids.size).toBe(CAMPAIGN_LEVELS.length);
+describe('All Levels Integrity (Campaign + Generated Lab)', () => {
+  it('has unique level IDs across campaign and generated worlds', () => {
+    const ids = new Set(ALL_LEVELS.map((l) => l.id));
+    expect(ids.size).toBe(ALL_LEVELS.length);
   });
 
-  for (const level of CAMPAIGN_LEVELS) {
+  it('keeps every generated world sorted by estimated difficulty ascending', () => {
+    for (const w of WORLDS.filter((world) => world.category === 'generated')) {
+      const levels = GENERATED_LEVELS.filter((l) => l.world === w.id);
+      for (let i = 1; i < levels.length; i++) {
+        const prev = levels[i - 1].difficulty ?? 0;
+        const curr = levels[i].difficulty ?? 0;
+        expect(curr).toBeGreaterThanOrEqual(prev);
+      }
+    }
+  });
+
+  for (const level of ALL_LEVELS) {
     it(`[${level.id}] ${level.name} is solvable, matches exact par, and uses every piece`, () => {
       const res = solveLevel(level, { maxStates: 250_000 });
       expect(res.solvable).toBe(true);

@@ -1,6 +1,6 @@
 import { AudioSynth } from '../audio/synth.ts';
 import { LevelDef } from '../engine/types.ts';
-import { CAMPAIGN_LEVELS, WORLDS } from '../levels/index.ts';
+import { ALL_LEVELS, CAMPAIGN_LEVELS, GENERATED_LEVELS, WorldCategory, WORLDS } from '../levels/index.ts';
 import { loadProgress, resetAllProgress, SaveData, saveProgress } from '../storage/progress.ts';
 
 export interface MenuViewCallbacks {
@@ -14,15 +14,22 @@ export class MenuView {
   private saveData: SaveData;
   private audio: AudioSynth;
   private showingLevels = false;
+  private activeCategory: WorldCategory = 'campaign';
   private confirmReset = false;
   private confirmTimer: number | null = null;
 
-  constructor(root: HTMLElement, callbacks: MenuViewCallbacks, openLevelsInitially = false) {
+  constructor(
+    root: HTMLElement,
+    callbacks: MenuViewCallbacks,
+    openLevelsInitially = false,
+    initialCategory: WorldCategory = 'campaign',
+  ) {
     this.root = root;
     this.callbacks = callbacks;
     this.saveData = loadProgress();
     this.audio = new AudioSynth(this.saveData.muted);
     this.showingLevels = openLevelsInitially;
+    this.activeCategory = initialCategory;
     this.render();
   }
 
@@ -36,7 +43,7 @@ export class MenuView {
 
   private getResumeLevel(): LevelDef {
     if (this.saveData.lastLevelId) {
-      const found = CAMPAIGN_LEVELS.find((l) => l.id === this.saveData.lastLevelId);
+      const found = ALL_LEVELS.find((l) => l.id === this.saveData.lastLevelId);
       if (found) return found;
     }
     const firstUnsolved = CAMPAIGN_LEVELS.find((l) => !this.saveData.levels[l.id]?.completed);
@@ -76,10 +83,10 @@ export class MenuView {
 
   private renderHome(): void {
     const resumeLevel = this.getResumeLevel();
-    const totalCleared = CAMPAIGN_LEVELS.filter(
+    const totalCleared = ALL_LEVELS.filter(
       (l) => this.saveData.levels[l.id]?.completed,
     ).length;
-    const totalStars = CAMPAIGN_LEVELS.filter((l) => {
+    const totalStars = ALL_LEVELS.filter((l) => {
       const p = this.saveData.levels[l.id];
       return p?.completed && l.par !== undefined && p.bestMoves <= l.par;
     }).length;
@@ -88,8 +95,8 @@ export class MenuView {
     const playLabel = hasProgress ? 'Continue' : 'Play';
     const progressText =
       totalCleared > 0
-        ? `${totalCleared} / ${CAMPAIGN_LEVELS.length} cleared · ★ ${totalStars}`
-        : `${CAMPAIGN_LEVELS.length} handcrafted tabletop puzzles`;
+        ? `${totalCleared} / ${ALL_LEVELS.length} cleared · ★ ${totalStars}`
+        : `${CAMPAIGN_LEVELS.length} campaign + ${GENERATED_LEVELS.length} lab puzzles`;
 
     this.root.innerHTML = `
       <div class="menu-shell">
@@ -116,10 +123,11 @@ export class MenuView {
 
           <div class="menu-actions">
             <button class="btn btn-primary btn-lg" data-action="play">${playLabel}</button>
-            <button class="btn btn-lg" data-action="levels">Levels</button>
+            <button class="btn btn-lg" data-action="levels">Worlds</button>
           </div>
 
           <div class="menu-secondary">
+            <button class="btn btn-ghost" data-action="lab">Generated Lab</button>
             <button class="btn btn-ghost" data-action="editor">Editor</button>
             <button class="btn btn-ghost" data-action="sound">
               ${this.audio.isMuted ? '🔇 Sound Off' : '🔊 Sound On'}
@@ -145,6 +153,15 @@ export class MenuView {
     this.root.querySelector('[data-action="levels"]')?.addEventListener('click', () => {
       this.clearConfirmTimer();
       this.audio.playSwitch();
+      this.activeCategory = 'campaign';
+      this.showingLevels = true;
+      this.render();
+    });
+
+    this.root.querySelector('[data-action="lab"]')?.addEventListener('click', () => {
+      this.clearConfirmTimer();
+      this.audio.playSwitch();
+      this.activeCategory = 'generated';
       this.showingLevels = true;
       this.render();
     });
@@ -168,60 +185,80 @@ export class MenuView {
   }
 
   private renderLevelSelect(): void {
-    const totalCleared = CAMPAIGN_LEVELS.filter(
+    const visibleWorlds = WORLDS.filter((w) => w.category === this.activeCategory);
+    const categoryLevels =
+      this.activeCategory === 'campaign' ? CAMPAIGN_LEVELS : GENERATED_LEVELS;
+    const clearedInCat = categoryLevels.filter(
       (l) => this.saveData.levels[l.id]?.completed,
     ).length;
     const hasProgress = this.hasAnyProgress();
 
-    const sectionsHtml = WORLDS.map((world) => {
-      const levels = CAMPAIGN_LEVELS.filter((l) => l.world === world.id);
-      const tilesHtml = levels
-        .map((lvl, idx) => {
-          const prog = this.saveData.levels[lvl.id];
-          const isStar =
-            prog?.completed && lvl.par !== undefined && prog.bestMoves <= lvl.par;
-          const badge = isStar
-            ? '<span class="badge-star" title="Optimal Par">★</span>'
-            : prog?.completed
-              ? '<span class="badge-done" title="Cleared">✓</span>'
-              : '';
+    const sectionsHtml = visibleWorlds
+      .map((world, wIdx) => {
+        const levels = ALL_LEVELS.filter((l) => l.world === world.id);
+        if (levels.length === 0) return '';
 
-          const parMeta = prog?.completed
-            ? `${prog.bestMoves}${lvl.par !== undefined ? ` / ${lvl.par}` : ''}`
-            : lvl.par !== undefined
-              ? `Par ${lvl.par}`
-              : '';
+        const tilesHtml = levels
+          .map((lvl, idx) => {
+            const prog = this.saveData.levels[lvl.id];
+            const isStar =
+              prog?.completed && lvl.par !== undefined && prog.bestMoves <= lvl.par;
+            const badge = isStar
+              ? '<span class="badge-star" title="Optimal Par">★</span>'
+              : prog?.completed
+                ? '<span class="badge-done" title="Cleared">✓</span>'
+                : '';
 
-          return `
-            <button class="level-tile ${prog?.completed ? 'done' : ''}" data-level-id="${lvl.id}">
-              <div class="level-tile-top">
-                <span>${world.id}-${idx + 1}</span>
-                <span>${badge}</span>
-              </div>
-              <div class="level-tile-name">${lvl.name}</div>
-              <div class="level-tile-par">${parMeta}</div>
-            </button>
-          `;
-        })
-        .join('');
+            const labelNum =
+              world.category === 'generated' ? `L${wIdx + 1}-${idx + 1}` : `${world.id}-${idx + 1}`;
+            const parMeta = prog?.completed
+              ? `${prog.bestMoves}${lvl.par !== undefined ? ` / ${lvl.par}` : ''}`
+              : lvl.par !== undefined
+                ? `Par ${lvl.par}`
+                : '';
+            const diffPart =
+              world.category === 'generated' && lvl.difficulty !== undefined
+                ? ` · D${lvl.difficulty}`
+                : '';
 
-      return `
-        <section class="world-section">
-          <div class="world-heading">
-            <h3>${world.id}. ${world.name}</h3>
-            <span>${world.subtitle}</span>
-          </div>
-          <div class="level-grid">${tilesHtml}</div>
-        </section>
-      `;
-    }).join('');
+            return `
+              <button class="level-tile ${prog?.completed ? 'done' : ''}" data-level-id="${lvl.id}">
+                <div class="level-tile-top">
+                  <span>${labelNum}</span>
+                  <span>${badge}</span>
+                </div>
+                <div class="level-tile-name">${lvl.name}</div>
+                <div class="level-tile-par">${parMeta}${diffPart}</div>
+              </button>
+            `;
+          })
+          .join('');
+
+        return `
+          <section class="world-section">
+            <div class="world-heading">
+              <h3>${world.category === 'generated' ? `Lab ${wIdx + 1}` : `${world.id}`}. ${world.name}</h3>
+              <span>${world.subtitle}</span>
+            </div>
+            <div class="level-grid">${tilesHtml}</div>
+          </section>
+        `;
+      })
+      .join('');
 
     this.root.innerHTML = `
       <div class="levels-shell">
         <header class="levels-header">
           <button class="btn btn-ghost" data-action="back">← Menu</button>
-          <h2 class="levels-title">Levels</h2>
-          <span class="levels-count">${totalCleared} / ${CAMPAIGN_LEVELS.length}</span>
+          <div class="seg-tabs" role="tablist">
+            <button class="seg-tab ${this.activeCategory === 'campaign' ? 'active' : ''}" data-cat="campaign">
+              Campaign
+            </button>
+            <button class="seg-tab ${this.activeCategory === 'generated' ? 'active' : ''}" data-cat="generated">
+              Generated Lab
+            </button>
+          </div>
+          <span class="levels-count">${clearedInCat} / ${categoryLevels.length}</span>
         </header>
         <div class="levels-scroll">
           <div class="levels-container">
@@ -246,6 +283,16 @@ export class MenuView {
       this.render();
     });
 
+    this.root.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.cat as WorldCategory;
+        if (cat !== this.activeCategory) {
+          this.activeCategory = cat;
+          this.render();
+        }
+      });
+    });
+
     this.root.querySelector('[data-action="reset"]')?.addEventListener('click', () => {
       this.handleResetClick();
     });
@@ -253,7 +300,7 @@ export class MenuView {
     this.root.querySelectorAll<HTMLButtonElement>('[data-level-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.levelId;
-        const found = CAMPAIGN_LEVELS.find((l) => l.id === id);
+        const found = ALL_LEVELS.find((l) => l.id === id);
         if (found) {
           this.clearConfirmTimer();
           this.audio.playSwitch();

@@ -1,6 +1,6 @@
 import './styles.css';
 import { LevelDef } from './engine/types.ts';
-import { CAMPAIGN_LEVELS } from './levels/index.ts';
+import { CAMPAIGN_LEVELS, getWorldInfo, WorldCategory } from './levels/index.ts';
 import { decodeLevelFromHash } from './storage/share.ts';
 import { EditorView } from './ui/editorView.ts';
 import { GameView } from './ui/gameView.ts';
@@ -13,7 +13,7 @@ if (!app) {
 
 let activeView: { destroy(): void } | null = null;
 
-function mountMenu(openLevels = false): void {
+function mountMenu(openLevels = false, category: WorldCategory = 'campaign'): void {
   activeView?.destroy();
   activeView = new MenuView(
     app!,
@@ -22,15 +22,17 @@ function mountMenu(openLevels = false): void {
       onOpenEditor: (level) => mountEditor(level),
     },
     openLevels,
+    category,
   );
 }
 
 function mountGame(level: LevelDef, isCustom = false): void {
   activeView?.destroy();
+  const cat: WorldCategory = isCustom ? 'campaign' : getWorldInfo(level.world).category;
   activeView = new GameView(
     app!,
     {
-      onOpenMenu: (openLevels = false) => mountMenu(openLevels),
+      onOpenMenu: (openLevels = false) => mountMenu(openLevels, cat),
     },
     level,
     isCustom,

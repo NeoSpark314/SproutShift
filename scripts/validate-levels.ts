@@ -1,12 +1,12 @@
 import { parseLevel } from '../src/engine/parser.ts';
 import { formatSolution, solveLevel } from '../src/engine/solver.ts';
-import { CAMPAIGN_LEVELS } from '../src/levels/index.ts';
+import { ALL_LEVELS } from '../src/levels/index.ts';
 
 let hasErrors = false;
 
-console.log(`\n🌱 Sprout Shift — Validating ${CAMPAIGN_LEVELS.length} campaign level(s)\n`);
+console.log(`\n🌱 Sprout Shift — Validating ${ALL_LEVELS.length} level(s) (campaign + generated)\n`);
 
-for (const level of CAMPAIGN_LEVELS) {
+for (const level of ALL_LEVELS) {
   const initial = parseLevel(level);
   const multi = initial.players.length > 1;
   const res = solveLevel(level, { maxStates: 300_000 });

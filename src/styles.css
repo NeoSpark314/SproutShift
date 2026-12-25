@@ -299,6 +299,33 @@ body,
   font-weight: 700;
 }
 
+.seg-tabs {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.seg-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.seg-tab.active {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
 .levels-count {
   font-size: 13px;
   font-weight: 600;
@@ -349,7 +376,7 @@ body,
 
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   gap: 9px;
 }
 
