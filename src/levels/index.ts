@@ -99,31 +99,26 @@ export const CAMPAIGN_LEVELS: readonly LevelDef[] = [
 
 export { GENERATED_LEVELS };
 
+function packFromWorld(
+  worldId: number,
+  accent: string,
+  levels: readonly LevelDef[],
+): WorldPack {
+  const w = getWorldInfo(worldId);
+  return {
+    id: w.packId,
+    name: w.name,
+    tagline: w.subtitle,
+    accent,
+    themeId: w.themeId,
+    levels,
+  };
+}
+
 export const WORLD_PACKS: readonly WorldPack[] = [
-  {
-    id: 'gears',
-    name: 'Geared Mechanisms',
-    tagline: 'Synchronized linked turnstiles',
-    accent: '#2db7c7',
-    themeId: 'foundry',
-    levels: GENERATED_GEARS_LEVELS,
-  },
-  {
-    id: 'oneway',
-    name: 'One-Way Currents',
-    tagline: 'Directional floor valves',
-    accent: '#57b887',
-    themeId: 'cloister',
-    levels: GENERATED_ONEWAY_LEVELS,
-  },
-  {
-    id: 'vault',
-    name: 'Deep Vault',
-    tagline: 'Two sprouts, gears & valves',
-    accent: '#b584e8',
-    themeId: 'terrace',
-    levels: GENERATED_MASTER_LEVELS,
-  },
+  packFromWorld(5, '#2db7c7', GENERATED_GEARS_LEVELS),
+  packFromWorld(6, '#57b887', GENERATED_ONEWAY_LEVELS),
+  packFromWorld(7, '#b584e8', GENERATED_MASTER_LEVELS),
   {
     id: 'legacy',
     name: 'Legacy World',

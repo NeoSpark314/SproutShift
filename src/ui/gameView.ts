@@ -1,6 +1,6 @@
 import { AudioSynth } from '../audio/synth.ts';
 import { GameSession } from '../engine/session.ts';
-import { Direction, LevelDef, MoveEvent, posEq } from '../engine/types.ts';
+import { Direction, LevelDef, posEq } from '../engine/types.ts';
 import { attachKeyboardControls } from '../input/keyboard.ts';
 import { attachSwipeControls } from '../input/touch.ts';
 import { getPackForLevel, getWorldInfo, WorldPack } from '../levels/index.ts';
@@ -47,14 +47,16 @@ export class GameView {
 
   constructor(
     root: HTMLElement,
+    audio: AudioSynth,
     callbacks: GameViewCallbacks,
     initialLevel: LevelDef,
     isCustom = false,
   ) {
     this.root = root;
+    this.audio = audio;
     this.callbacks = callbacks;
     this.saveData = loadProgress();
-    this.audio = new AudioSynth(this.saveData.muted);
+    this.audio.setMuted(this.saveData.muted);
 
     this.buildDom();
     this.renderer = new GameRenderer(this.canvas);
@@ -239,7 +241,7 @@ export class GameView {
     const prevState = this.session.state;
     const res = this.session.move(dir);
     this.renderer.triggerEvents(res.events, prevState);
-    this.playEventSounds(res.events);
+    this.audio.playEvents(res.events);
     this.updateHud();
 
     if (res.state.status === 'won' && prevState.status !== 'won') {
@@ -315,46 +317,6 @@ export class GameView {
     this.renderer.clearAnimations();
     this.audio.playUndo();
     this.updateHud();
-  }
-
-  private playEventSounds(events: readonly MoveEvent[]): void {
-    for (const ev of events) {
-      if (ev.type === 'level_won') {
-        this.audio.playWin();
-        return;
-      }
-    }
-    const rotateCount = events.filter((e) => e.type === 'turnstile_rotate').length;
-    let playedPrimary = false;
-    for (const ev of events) {
-      if (ev.type === 'player_exit') {
-        this.audio.playExit();
-        playedPrimary = true;
-      } else if (ev.type === 'block_drop') {
-        this.audio.playDrop();
-        playedPrimary = true;
-      } else if (ev.type === 'turnstile_rotate' && !playedPrimary) {
-        if (rotateCount > 1) this.audio.playLinkedRotate();
-        else this.audio.playRotate();
-        playedPrimary = true;
-      } else if (ev.type === 'block_push' && !playedPrimary) {
-        this.audio.playPush();
-        playedPrimary = true;
-      } else if (ev.type === 'player_bump') {
-        this.audio.playBump();
-        playedPrimary = true;
-      }
-    }
-    const hasGlide = events.some(
-      (e) =>
-        (e.type === 'player_move' || e.type === 'block_push') &&
-        Boolean(e.glidedTiles && e.glidedTiles.length > 0),
-    );
-    if (!playedPrimary && hasGlide) {
-      this.audio.playGlide();
-    } else if (!playedPrimary && events.some((e) => e.type === 'player_move')) {
-      this.audio.playStep();
-    }
   }
 
   private updateHud(): void {

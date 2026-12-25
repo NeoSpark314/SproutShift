@@ -1,3 +1,5 @@
+import { MoveEvent } from '../engine/types.ts';
+
 /**
  * Zero-dependency Web Audio API procedural sound effects synthesizer.
  */
@@ -125,5 +127,48 @@ export class AudioSynth {
     notes.forEach((n, idx) => {
       this.tone(n, n, 0.22 + idx * 0.04, 'triangle', 0.11, idx * 0.075);
     });
+  }
+
+  /**
+   * Dispatch appropriate procedural SFX for a batch of move events.
+   */
+  playEvents(events: readonly MoveEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'level_won') {
+        this.playWin();
+        return;
+      }
+    }
+    const rotateCount = events.filter((e) => e.type === 'turnstile_rotate').length;
+    let playedPrimary = false;
+    for (const ev of events) {
+      if (ev.type === 'player_exit') {
+        this.playExit();
+        playedPrimary = true;
+      } else if (ev.type === 'block_drop') {
+        this.playDrop();
+        playedPrimary = true;
+      } else if (ev.type === 'turnstile_rotate' && !playedPrimary) {
+        if (rotateCount > 1) this.playLinkedRotate();
+        else this.playRotate();
+        playedPrimary = true;
+      } else if (ev.type === 'block_push' && !playedPrimary) {
+        this.playPush();
+        playedPrimary = true;
+      } else if (ev.type === 'player_bump') {
+        this.playBump();
+        playedPrimary = true;
+      }
+    }
+    const hasGlide = events.some(
+      (e) =>
+        (e.type === 'player_move' || e.type === 'block_push') &&
+        Boolean(e.glidedTiles && e.glidedTiles.length > 0),
+    );
+    if (!playedPrimary && hasGlide) {
+      this.playGlide();
+    } else if (!playedPrimary && events.some((e) => e.type === 'player_move')) {
+      this.playStep();
+    }
   }
 }

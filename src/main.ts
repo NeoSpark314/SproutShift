@@ -1,6 +1,8 @@
 import './styles.css';
+import { AudioSynth } from './audio/synth.ts';
 import { LevelDef } from './engine/types.ts';
 import { WORLD_PACKS } from './levels/index.ts';
+import { loadProgress } from './storage/progress.ts';
 import { decodeLevelFromHash } from './storage/share.ts';
 import { EditorView } from './ui/editorView.ts';
 import { GameView } from './ui/gameView.ts';
@@ -11,20 +13,26 @@ if (!app) {
   throw new Error('Missing #app root element.');
 }
 
+const audio = new AudioSynth(loadProgress().muted);
 let activeView: { destroy(): void } | null = null;
 
 function mountMenu(): void {
   activeView?.destroy();
-  activeView = new MenuView(app!, {
-    onPlayLevel: (level) => mountGame(level, false),
-    onOpenEditor: (level) => mountEditor(level),
-  });
+  activeView = new MenuView(
+    app!,
+    audio,
+    {
+      onPlayLevel: (level) => mountGame(level, false),
+      onOpenEditor: (level) => mountEditor(level),
+    },
+  );
 }
 
 function mountGame(level: LevelDef, isCustom = false): void {
   activeView?.destroy();
   activeView = new GameView(
     app!,
+    audio,
     {
       onOpenMenu: () => mountMenu(),
     },
@@ -35,7 +43,7 @@ function mountGame(level: LevelDef, isCustom = false): void {
 
 function mountEditor(initialLevel: LevelDef): void {
   activeView?.destroy();
-  activeView = new EditorView(app!, initialLevel, {
+  activeView = new EditorView(app!, audio, initialLevel, {
     onBackToGame: (levelToPlay) => {
       if (levelToPlay) mountGame(levelToPlay, true);
       else mountMenu();

@@ -59,12 +59,12 @@ export class MenuView {
   private rafId: number | null = null;
   private onResizeBound: () => void;
 
-  constructor(root: HTMLElement, callbacks: MenuViewCallbacks, openPackPicker?: WorldPackId | null) {
+  constructor(root: HTMLElement, audio: AudioSynth, callbacks: MenuViewCallbacks) {
     this.root = root;
+    this.audio = audio;
     this.callbacks = callbacks;
     this.saveData = loadProgress();
-    this.audio = new AudioSynth(this.saveData.muted);
-    this.openPickerPackId = openPackPicker ?? null;
+    this.audio.setMuted(this.saveData.muted);
     this.onResizeBound = () => this.resizeBgCanvas();
 
     this.mountShell();
@@ -84,7 +84,6 @@ export class MenuView {
   private hasAnyProgress(): boolean {
     return (
       Object.keys(this.saveData.levels).length > 0 ||
-      Boolean(this.saveData.lastLevelId) ||
       Object.keys(this.saveData.lastLevelByWorld).length > 0
     );
   }

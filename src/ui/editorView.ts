@@ -22,7 +22,6 @@ import { attachKeyboardControls } from '../input/keyboard.ts';
 import { attachSwipeControls } from '../input/touch.ts';
 import { getWorldInfo, WORLDS } from '../levels/index.ts';
 import { GameRenderer } from '../render/renderer.ts';
-import { loadProgress } from '../storage/progress.ts';
 import { encodeLevelToHash } from '../storage/share.ts';
 
 type EditorTool =
@@ -110,11 +109,15 @@ export class EditorView {
 
   private cleanups: Array<() => void> = [];
 
-  constructor(root: HTMLElement, initialLevel: LevelDef, callbacks: EditorViewCallbacks) {
+  constructor(
+    root: HTMLElement,
+    audio: AudioSynth,
+    initialLevel: LevelDef,
+    callbacks: EditorViewCallbacks,
+  ) {
     this.root = root;
+    this.audio = audio;
     this.callbacks = callbacks;
-    const progress = loadProgress();
-    this.audio = new AudioSynth(progress.muted);
 
     this.meta = {
       id: initialLevel.id || `custom-${Date.now().toString(36)}`,
@@ -712,16 +715,9 @@ export class EditorView {
     const prev = this.playSession.state;
     const res = this.playSession.move(dir);
     this.renderer.triggerEvents(res.events, prev);
+    this.audio.playEvents(res.events);
     if (res.state.status === 'won' && prev.status !== 'won') {
-      this.audio.playWin();
       this.showToast(`Cleared in ${res.state.moves} moves!`);
-    } else if (res.moved) {
-      if (res.events.some((e) => e.type === 'block_drop')) this.audio.playDrop();
-      else if (res.events.some((e) => e.type === 'turnstile_rotate')) this.audio.playRotate();
-      else if (res.events.some((e) => e.type === 'block_push')) this.audio.playPush();
-      else this.audio.playStep();
-    } else {
-      this.audio.playBump();
     }
     this.updateUi();
   }
