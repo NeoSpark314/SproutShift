@@ -9,7 +9,6 @@ import {
   Direction,
   DIRECTIONS,
   GameState,
-  getOneWayDir,
   LevelDef,
   Pos,
   rotateDir,
@@ -42,18 +41,18 @@ const PACKS: readonly PackConfig[] = [
     exportName: 'GENERATED_GEARS_LEVELS',
     targetCount: 6,
     minMoves: 10,
-    maxMoves: 30,
-    iterations: 1800,
-    seed: 314159,
+    maxMoves: 38,
+    iterations: 2200,
+    seed: 314162,
     names: [
       'Coupled Shaft',
       'Teal Twin',
       'Remote Latch',
       'Gearbox Lock',
-      'Sync Chamber',
-      'Clockwork Pair',
+      'Sync Gallery',
+      'Grand Clockwork',
       'Dual Spindle',
-      'Meshed Vault',
+      'Meshed Citadel',
     ],
   },
   {
@@ -64,16 +63,16 @@ const PACKS: readonly PackConfig[] = [
     exportName: 'GENERATED_ONEWAY_LEVELS',
     targetCount: 6,
     minMoves: 10,
-    maxMoves: 32,
-    iterations: 6500,
-    seed: 271829,
+    maxMoves: 38,
+    iterations: 24000,
+    seed: 271835,
     names: [
       'Slipstream',
       'Diode Gate',
       'No Return',
       'Eddy Loop',
       'Valve Court',
-      'Current Lock',
+      'Current Citadel',
       'Tide Switch',
       'Check Valve',
     ],
@@ -86,16 +85,16 @@ const PACKS: readonly PackConfig[] = [
     exportName: 'GENERATED_MASTER_LEVELS',
     targetCount: 6,
     minMoves: 14,
-    maxMoves: 36,
-    iterations: 2200,
-    seed: 161805,
+    maxMoves: 42,
+    iterations: 2600,
+    seed: 161809,
     names: [
       'Split Valve',
       'Twin Current',
       'Relay Shaft',
       'Mirror Lock',
-      'Crosswind',
-      'Vault Knot',
+      'Crosswind Hall',
+      'Vault Citadel',
       'Deep Interlock',
       'Grand Relay',
     ],
@@ -196,6 +195,54 @@ function makeRoomSkeleton(rng: Rng, w: number, h: number, pack: PackConfig): str
     g.push(row);
   }
 
+  // Larger multi-chamber architectural layouts (11x7 .. 13x8): keep chambers structured so BFS stays fast!
+  if (w >= 11 && h >= 7) {
+    const macro = rng.int(0, 2);
+    if (macro === 0) {
+      // 3-Chamber symmetric gallery (West | Center | East) with clean doorways
+      const d1 = Math.floor(w / 3);
+      const d2 = w - 1 - d1;
+      for (let y = 1; y < h - 1; y++) {
+        g[y][d1] = '#';
+        g[y][d2] = '#';
+      }
+      if (pack.id === 'gears') {
+        // Carve centered 3x3 turnstile bays straddling d1 and d2 so linked gears guard the chambers!
+        const midY = Math.floor(h / 2);
+        for (let dy = -1; dy <= 1; dy++) {
+          g[midY + dy][d1] = '.';
+          g[midY + dy][d2] = '.';
+        }
+      } else {
+        g[1][d1] = '.';
+        g[h - 2][d1] = '.';
+        g[1][d2] = '.';
+        g[h - 2][d2] = '.';
+      }
+      return g;
+    } else if (macro === 1) {
+      // 4-Quadrant symmetric courtyard with central cross-walls & 4 symmetric portals
+      const midX = Math.floor(w / 2);
+      const midY = Math.floor(h / 2);
+      for (let y = 1; y < h - 1; y++) g[y][midX] = '#';
+      for (let x = 1; x < w - 1; x++) g[midY][x] = '#';
+      g[1][midX] = '.';
+      g[h - 2][midX] = '.';
+      g[midY][2] = '.';
+      g[midY][w - 3] = '.';
+      return g;
+    } else {
+      // Twin-bay symmetric fortress with upper & lower galleries
+      const midX = Math.floor(w / 2);
+      for (let y = 2; y < h - 2; y++) g[y][midX] = '#';
+      g[2][2] = '#';
+      g[2][w - 3] = '#';
+      g[h - 3][2] = '#';
+      g[h - 3][w - 3] = '#';
+      return g;
+    }
+  }
+
   if (pack.id === 'oneway') {
     const template = rng.int(0, 2);
     if (template === 0) {
@@ -289,21 +336,31 @@ function findPinchCells(
 }
 
 function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
-  const sizes: readonly [number, number][] =
-    pack.id === 'gears'
+  const wantLarge = rng.chance(0.5);
+  const sizes: readonly [number, number][] = wantLarge
+    ? pack.id === 'master'
+      ? [
+          [11, 7],
+          [12, 7],
+          [13, 7],
+        ]
+      : [
+          [11, 7],
+          [12, 7],
+          [12, 8],
+          [13, 7],
+        ]
+    : pack.id === 'gears'
       ? [
           [9, 5],
           [10, 5],
-          [11, 5],
           [10, 6],
-          [11, 6],
         ]
       : pack.id === 'oneway'
         ? [
             [9, 5],
             [9, 6],
             [10, 6],
-            [11, 6],
           ]
         : [
             [10, 5],
@@ -314,10 +371,13 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
   const g = makeRoomSkeleton(rng, w, h, pack);
   const turnstiles: TurnstileDef[] = [];
 
-  const exitY = rng.chance(0.55) ? 1 : rng.int(1, h - 2);
-  const exitX = w - 2;
+  // Place exit (usually East; in oneway sometimes South-West to encourage true round-trip loops!)
+  const loopExit = pack.id === 'oneway' && rng.chance(0.35);
+  const exitX = loopExit ? 1 : w - 2;
+  const exitY = loopExit ? h - 2 : rng.chance(0.55) ? 1 : rng.int(1, h - 2);
   g[exitY][exitX] = 'E';
-  if (g[exitY][exitX - 1] === '#') g[exitY][exitX - 1] = '.';
+  if (!loopExit && g[exitY][exitX - 1] === '#') g[exitY][exitX - 1] = '.';
+  if (loopExit && g[exitY][exitX + 1] === '#') g[exitY][exitX + 1] = '.';
 
   const tryPlaceTurnstile = (
     px: number,
@@ -355,13 +415,17 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
   };
 
   if (pack.id === 'gears') {
-    const py = h === 5 ? 2 : rng.int(2, h - 3);
-    const layout = rng.int(0, 2);
+    const py = h === 5 ? 2 : Math.floor(h / 2);
+    const layout = w >= 11 && h >= 7 ? 3 : rng.int(0, 2);
     let p1x: number;
     let p2x: number;
     let p2y = py;
 
-    if (layout === 0) {
+    if (layout === 3) {
+      // Aligned with the 3-chamber divider bays!
+      p1x = Math.floor(w / 3);
+      p2x = w - 1 - p1x;
+    } else if (layout === 0) {
       p1x = Math.floor(w / 2) - 1;
       p2x = p1x + 2;
     } else if (layout === 1) {
@@ -742,15 +806,14 @@ function traceUsedCells(level: LevelDef): {
     const res = applyMove(active, step.dir);
     for (const ev of res.events) {
       if (ev.type === 'player_move') {
-        if (getOneWayDir(tileAt(active, ev.to)) !== null) {
-          crossedOneWays.add(`${ev.to.x},${ev.to.y}`);
-        }
-        if (ev.passThrough && getOneWayDir(tileAt(active, ev.passThrough)) !== null) {
-          crossedOneWays.add(`${ev.passThrough.x},${ev.passThrough.y}`);
+        if (ev.glidedTiles) {
+          for (const gt of ev.glidedTiles) crossedOneWays.add(`${gt.x},${gt.y}`);
         }
       } else if (ev.type === 'block_push') {
+        if (ev.glidedTiles) {
+          for (const gt of ev.glidedTiles) crossedOneWays.add(`${gt.x},${gt.y}`);
+        }
         for (const c of ev.toCells) {
-          if (getOneWayDir(tileAt(active, c)) !== null) crossedOneWays.add(`${c.x},${c.y}`);
           if (tileAt(active, c) === 'pit') activePits.add(`${c.x},${c.y}`);
         }
       } else if (ev.type === 'block_drop') {
@@ -1074,6 +1137,7 @@ function generatePack(pack: PackConfig): ArchiveEntry[] {
     }
   }
 
+  // Guarantee a great mix of compact early puzzles + larger multi-chamber late-game puzzles!
   const ranked = [...archive.values()].sort(
     (a, b) => b.analysis.interestingness - a.analysis.interestingness,
   );
@@ -1081,22 +1145,32 @@ function generatePack(pack: PackConfig): ArchiveEntry[] {
   const curated: ArchiveEntry[] = [];
   const usedLineages = new Set<number>();
   const seenGrids = new Set<string>();
+  const isLargeLevel = (lvl: LevelDef): boolean => lvl.grid[0].length >= 11 && lvl.grid.length >= 7;
 
-  for (const entry of ranked) {
-    if (curated.length >= pack.targetCount) break;
-    if (usedLineages.has(entry.lineage)) continue;
+  // First pick up to half from larger multi-chamber candidates (so late levels really feel bigger!)
+  const largeQuota = Math.floor(pack.targetCount / 2);
+  const trySelect = (filterLarge: boolean | null, limit: number): void => {
+    for (const entry of ranked) {
+      if (curated.length >= limit) break;
+      if (usedLineages.has(entry.lineage)) continue;
+      if (filterLarge !== null && isLargeLevel(entry.level) !== filterLarge) continue;
 
-    const sculpted = sculptAndPrune(entry.level, 50_000);
-    const verified = analyzeLevel(sculpted, { maxStates: 60_000, checkEssentiality: true });
-    if (!meetsPackCriteria(pack, verified)) continue;
+      const sculpted = sculptAndPrune(entry.level, 55_000);
+      const verified = analyzeLevel(sculpted, { maxStates: 65_000, checkEssentiality: true });
+      if (!meetsPackCriteria(pack, verified)) continue;
 
-    const sig = `${sculpted.grid.join('|')}#${JSON.stringify(sculpted.turnstiles ?? [])}`;
-    if (seenGrids.has(sig)) continue;
-    seenGrids.add(sig);
-    usedLineages.add(entry.lineage);
+      const sig = `${sculpted.grid.join('|')}#${JSON.stringify(sculpted.turnstiles ?? [])}`;
+      if (seenGrids.has(sig)) continue;
+      seenGrids.add(sig);
+      usedLineages.add(entry.lineage);
 
-    curated.push({ level: sculpted, analysis: verified, lineage: entry.lineage });
-  }
+      curated.push({ level: sculpted, analysis: verified, lineage: entry.lineage });
+    }
+  };
+
+  trySelect(true, largeQuota);
+  trySelect(false, pack.targetCount);
+  trySelect(null, pack.targetCount);
 
   curated.sort((a, b) =>
     a.analysis.difficulty !== b.analysis.difficulty
@@ -1180,7 +1254,7 @@ function main(): void {
     console.log(`✨ Wrote ${entries.length} level(s) -> src/levels/generated/${pack.fileName}`);
     for (const { level, analysis } of entries) {
       console.log(
-        `   [${level.id}] ${level.name.padEnd(16)} | Diff ${String(level.difficulty).padStart(2)} | Par ${String(level.par).padStart(2)} | Score ${analysis.interestingness.toFixed(1).padStart(5)} | States ${String(analysis.statesExplored).padStart(5)} | CrossedArrows ${analysis.distinctOneWaysCrossed}/${analysis.totalOneWayTiles}`,
+        `   [${level.id}] ${level.name.padEnd(16)} | ${level.grid[0].length}x${level.grid.length} | Diff ${String(level.difficulty).padStart(2)} | Par ${String(level.par).padStart(2)} | Score ${analysis.interestingness.toFixed(1).padStart(5)} | States ${String(analysis.statesExplored).padStart(5)} | Arrows ${analysis.distinctOneWaysCrossed}/${analysis.totalOneWayTiles}`,
       );
     }
   }

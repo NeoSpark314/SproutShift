@@ -2,89 +2,116 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
-  // Score: 78 | Diff: 23 | States: 42 | Density: 36% | Symmetry: 100%
+  // Score: 82 | Diff: 31 | States: 47 | Density: 31% | Symmetry: 100%
   {
     id: 'gen-oneway-01-slipstream',
     world: 6,
     name: 'Slipstream',
-    par: 11,
-    difficulty: 23,
-    grid: [
-      '#########',
-      '#...#..E#',
-      '#.v1#...#',
-      '#..A....#',
-      '#########',
-    ],
-  },
-  // Score: 72 | Diff: 23 | States: 35 | Density: 36% | Symmetry: 90%
-  {
-    id: 'gen-oneway-02-diode-gate',
-    world: 6,
-    name: 'Diode Gate',
-    par: 11,
-    difficulty: 23,
-    grid: [
-      '#########',
-      '#.1..#.E#',
-      '#...#...#',
-      '#.>AA...#',
-      '#########',
-    ],
-  },
-  // Score: 74.2 | Diff: 24 | States: 53 | Density: 27% | Symmetry: 100%
-  {
-    id: 'gen-oneway-03-no-return',
-    world: 6,
-    name: 'No Return',
-    par: 11,
-    difficulty: 24,
+    par: 13,
+    difficulty: 31,
     grid: [
       '#########',
       '#...<...#',
       '#.*.#.*E#',
-      '#..1....#',
+      '#1......#',
       '#########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'E', 'W'] },
+      { x: 2, y: 2, arms: ['N', 'S'] },
       { x: 6, y: 2, arms: ['S', 'W'] },
     ],
   },
-  // Score: 79.8 | Diff: 25 | States: 53 | Density: 42% | Symmetry: 93%
+  // Score: 81.2 | Diff: 32 | States: 214 | Density: 31% | Symmetry: 100%
+  {
+    id: 'gen-oneway-02-diode-gate',
+    world: 6,
+    name: 'Diode Gate',
+    par: 13,
+    difficulty: 32,
+    grid: [
+      '#############',
+      '#.1A....>...#',
+      '#..##...##..#',
+      '#...#...#...#',
+      '#...#...#..E#',
+      '#...........#',
+      '#############',
+    ],
+  },
+  // Score: 85.8 | Diff: 32 | States: 50 | Density: 29% | Symmetry: 100%
+  {
+    id: 'gen-oneway-03-no-return',
+    world: 6,
+    name: 'No Return',
+    par: 14,
+    difficulty: 32,
+    grid: [
+      '#########',
+      '#.......#',
+      '#.*.#.*E#',
+      '#1..<...#',
+      '#########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['N', 'E', 'S'] },
+      { x: 6, y: 2, arms: ['N', 'W'] },
+    ],
+  },
+  // Score: 87.5 | Diff: 33 | States: 84 | Density: 33% | Symmetry: 88%
   {
     id: 'gen-oneway-04-eddy-loop',
     world: 6,
     name: 'Eddy Loop',
     par: 12,
-    difficulty: 25,
+    difficulty: 33,
     grid: [
-      '#########',
-      '#.A1..~E#',
-      '#..<..#.#',
-      '#.#####.#',
-      '#.......#',
-      '#########',
+      '##########',
+      '#...~..#E#',
+      '#..B##v..#',
+      '#.*1##...#',
+      '#....#...#',
+      '##########',
+    ],
+    turnstiles: [
+      { x: 2, y: 3, arms: ['N', 'W'] },
     ],
   },
-  // Score: 105.7 | Diff: 35 | States: 50 | Density: 42% | Symmetry: 100%
+  // Score: 79.7 | Diff: 34 | States: 244 | Density: 29% | Symmetry: 87%
   {
     id: 'gen-oneway-05-valve-court',
     world: 6,
     name: 'Valve Court',
-    par: 12,
-    difficulty: 35,
+    par: 14,
+    difficulty: 34,
     grid: [
-      '#########',
-      '#..1#..E#',
-      '#.*.#.*.#',
-      '#...#...#',
-      '#..>....#',
-      '#########',
+      '############',
+      '#.A...>....#',
+      '#1*...#....#',
+      '#.....#....#',
+      '##.######.E#',
+      '#.....#....#',
+      '#..........#',
+      '############',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'E'] },
-      { x: 6, y: 2, arms: ['N', 'W'] },
+      { x: 2, y: 2, arms: ['E', 'S'] },
+    ],
+  },
+  // Score: 108.4 | Diff: 67 | States: 381 | Density: 25% | Symmetry: 96%
+  {
+    id: 'gen-oneway-06-current-citadel',
+    world: 6,
+    name: 'Current Citadel',
+    par: 32,
+    difficulty: 67,
+    grid: [
+      '#############',
+      '#...<...#...#',
+      '#...#AA.#...#',
+      '#...#...#...#',
+      '#...#...#..E#',
+      '#1.......~~.#',
+      '#############',
     ],
   },
 ];
