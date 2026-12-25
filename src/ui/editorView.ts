@@ -8,10 +8,13 @@ import {
   Direction,
   DIRECTIONS,
   GameState,
+  getOneWayDir,
   LevelDef,
+  oneWayTileForDir,
   Player,
   Pos,
   posEq,
+  rotateDir,
   TileType,
   Turnstile,
 } from '../engine/types.ts';
@@ -27,8 +30,10 @@ type EditorTool =
   | 'floor'
   | 'pit'
   | 'exit'
+  | 'oneway'
   | 'block'
   | 'turnstile'
+  | 'gearlink'
   | 'player1'
   | 'player2';
 
@@ -154,8 +159,10 @@ export class EditorView {
           <button class="btn" data-tool="floor">. Floor</button>
           <button class="btn" data-tool="pit">~ Pit</button>
           <button class="btn" data-tool="exit">E Exit</button>
+          <button class="btn" data-tool="oneway">➜ Arrow</button>
           <button class="btn" data-tool="block">▣ Block (drag)</button>
           <button class="btn" data-tool="turnstile">✦ Turnstile</button>
+          <button class="btn" data-tool="gearlink">⚙ Link</button>
           <button class="btn" data-tool="player1">🌱 P1</button>
           <button class="btn" data-tool="player2">🍋 P2</button>
           <span class="tool-divider"></span>
@@ -312,6 +319,10 @@ export class EditorView {
         this.dragCells = [cell];
       } else if (this.tool === 'turnstile') {
         this.applyTurnstileClick(cell);
+      } else if (this.tool === 'gearlink') {
+        this.applyGearLinkClick(cell);
+      } else if (this.tool === 'oneway') {
+        this.applyOneWayClick(cell);
       } else {
         this.isPainting = true;
         this.applySimpleTool(cell);
@@ -468,6 +479,45 @@ export class EditorView {
       ],
     };
     this.draftState = parseLevel(serializeStateToLevel(tempState, this.meta));
+    this.invalidateSolve();
+    this.updateUi();
+  }
+
+  private applyOneWayClick(pos: Pos): void {
+    const idx = pos.y * this.draftState.width + pos.x;
+    const curTile = this.draftState.tiles[idx];
+    const curDir = getOneWayDir(curTile);
+    const nextDir: Direction = curDir ? rotateDir(curDir, 1) : 'E';
+    let next = this.clearEntitiesAt(this.draftState, pos);
+    const tiles = [...next.tiles];
+    tiles[idx] = oneWayTileForDir(nextDir);
+    next = { ...next, tiles };
+    this.draftState = next;
+    this.invalidateSolve();
+    this.updateUi();
+  }
+
+  private applyGearLinkClick(pos: Pos): void {
+    const pivotHit = this.draftState.turnstiles.find((ts) => posEq(ts.pivot, pos));
+    if (!pivotHit) {
+      this.showToast('Click a turnstile hub to cycle its linked gear color');
+      return;
+    }
+    const nextGroup =
+      pivotHit.linkGroup === undefined ? 1 : pivotHit.linkGroup >= 2 ? undefined : pivotHit.linkGroup + 1;
+    this.draftState = {
+      ...this.draftState,
+      turnstiles: this.draftState.turnstiles.map((ts) =>
+        ts.id === pivotHit.id
+          ? {
+              id: ts.id,
+              pivot: ts.pivot,
+              arms: ts.arms,
+              ...(nextGroup !== undefined ? { linkGroup: nextGroup } : {}),
+            }
+          : ts,
+      ),
+    };
     this.invalidateSolve();
     this.updateUi();
   }
@@ -842,7 +892,11 @@ export class EditorView {
           ? 'Drag across tiles to create a 2×1 or 2×2 block (click existing block to delete).'
           : this.tool === 'turnstile'
             ? 'Click empty tile to place pivot; click adjacent tiles to toggle N/E/S/W arms; click pivot to rotate.'
-            : 'Click or drag to paint. Hit ⚡ Solve anytime to verify solvability & Par.';
+            : this.tool === 'gearlink'
+              ? 'Click a turnstile hub to link/unlink synchronized gear groups (Teal / Violet).'
+              : this.tool === 'oneway'
+                ? 'Click a tile to place a one-way arrow; click again to rotate direction (→ ↓ ← ↑).'
+                : 'Click or drag to paint. Hit ⚡ Solve anytime to verify solvability & Par.';
       this.statusEl.textContent = tip;
     }
   }

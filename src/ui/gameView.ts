@@ -311,6 +311,7 @@ export class GameView {
         return;
       }
     }
+    const rotateCount = events.filter((e) => e.type === 'turnstile_rotate').length;
     let playedPrimary = false;
     for (const ev of events) {
       if (ev.type === 'player_exit') {
@@ -319,8 +320,9 @@ export class GameView {
       } else if (ev.type === 'block_drop') {
         this.audio.playDrop();
         playedPrimary = true;
-      } else if (ev.type === 'turnstile_rotate') {
-        this.audio.playRotate();
+      } else if (ev.type === 'turnstile_rotate' && !playedPrimary) {
+        if (rotateCount > 1) this.audio.playLinkedRotate();
+        else this.audio.playRotate();
         playedPrimary = true;
       } else if (ev.type === 'block_push' && !playedPrimary) {
         this.audio.playPush();

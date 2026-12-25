@@ -273,6 +273,34 @@ export const WORLD_THEMES: Readonly<Record<ThemeId, WorldTheme>> = {
   },
 };
 
+export interface LinkGroupPalette {
+  readonly metal: string;
+  readonly highlight: string;
+  readonly side: string;
+  readonly ring: string;
+}
+
+export const LINK_GROUP_PALETTES: readonly LinkGroupPalette[] = [
+  {
+    metal: '#2db7c7',
+    highlight: '#82eef7',
+    side: '#176e7a',
+    ring: 'rgba(45, 183, 199, 0.34)',
+  },
+  {
+    metal: '#b56ce6',
+    highlight: '#e5baff',
+    side: '#6c3496',
+    ring: 'rgba(181, 108, 230, 0.34)',
+  },
+  {
+    metal: '#ed6a80',
+    highlight: '#ffabb9',
+    side: '#993245',
+    ring: 'rgba(237, 106, 128, 0.34)',
+  },
+];
+
 export interface PlayerPalette {
   readonly body: string;
   readonly bodyHighlight: string;

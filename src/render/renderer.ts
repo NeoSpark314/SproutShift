@@ -3,13 +3,21 @@ import {
   DIR_DELTA,
   Direction,
   GameState,
+  getOneWayDir,
   MoveEvent,
   Player,
   Pos,
 } from '../engine/types.ts';
 import { ParticleSystem } from './particles.ts';
 import { getProceduralTextures, ProceduralTextures } from './textures.ts';
-import { PLAYER_PALETTES, ThemeId, WORLD_THEMES, WorldTheme } from './themes.ts';
+import {
+  LINK_GROUP_PALETTES,
+  LinkGroupPalette,
+  PLAYER_PALETTES,
+  ThemeId,
+  WORLD_THEMES,
+  WorldTheme,
+} from './themes.ts';
 
 interface PlayerAnim {
   from: Pos;
@@ -836,6 +844,10 @@ export class GameRenderer {
       const angleOffset = turnstileAngles.get(t.id) ?? 0;
       const cx = ox + (t.pivot.x + 0.5) * ts;
       const cy = oy + (t.pivot.y + 0.5) * ts;
+      const linkPal =
+        t.linkGroup !== undefined
+          ? LINK_GROUP_PALETTES[(t.linkGroup - 1) % LINK_GROUP_PALETTES.length]
+          : null;
 
       // Each arm sorts by its own vertical reach so N arms tuck behind row py
       // and S arms project properly in front of row py (yet behind row py+1 walls/entities!)
@@ -846,17 +858,17 @@ export class GameRenderer {
           sortY: armSortY,
           tie: 3,
           draw: () => {
-            this.drawTurnstileArm(ctx, cx, cy, angle, lift, armLen, armThickness, ts, theme);
+            this.drawTurnstileArm(ctx, cx, cy, angle, lift, armLen, armThickness, ts, theme, linkPal);
           },
         });
       }
 
-      // Central brass pivot post always crowns the arm roots while staying behind row py+1
+      // Central hub always crowns the arm roots while staying behind row py+1
       items.push({
         sortY: t.pivot.y + 0.5,
         tie: 4,
         draw: () => {
-          this.drawTurnstileHub(ctx, cx, cy, lift, ts, theme);
+          this.drawTurnstileHub(ctx, cx, cy, lift, ts, theme, linkPal, angleOffset);
         },
       });
     }
@@ -872,6 +884,7 @@ export class GameRenderer {
     armThickness: number,
     ts: number,
     theme: WorldTheme,
+    linkPal: LinkGroupPalette | null,
   ): void {
     // Lower extruded side
     ctx.save();
@@ -882,7 +895,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Elevated top face + brass cap
+    // Elevated top face + end cap (brass or linked gear color)
     ctx.save();
     ctx.translate(cx, cy - lift);
     ctx.rotate(angle);
@@ -902,10 +915,23 @@ export class GameRenderer {
     );
     ctx.fill();
 
-    ctx.fillStyle = theme.armTip;
+    ctx.fillStyle = linkPal ? linkPal.metal : theme.armTip;
     ctx.beginPath();
-    ctx.arc(armLen - armThickness * 0.48, 0, armThickness * 0.3, 0, Math.PI * 2);
+    ctx.arc(armLen - armThickness * 0.48, 0, armThickness * 0.32, 0, Math.PI * 2);
     ctx.fill();
+
+    if (linkPal) {
+      ctx.fillStyle = linkPal.highlight;
+      ctx.beginPath();
+      ctx.arc(
+        armLen - armThickness * 0.52,
+        -armThickness * 0.08,
+        armThickness * 0.12,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -916,25 +942,82 @@ export class GameRenderer {
     lift: number,
     ts: number,
     theme: WorldTheme,
+    linkPal: LinkGroupPalette | null,
+    angleOffset: number,
   ): void {
     const hubR = ts * 0.31;
-    ctx.fillStyle = theme.pivotSide;
+    const metal = linkPal ? linkPal.metal : theme.pivotMetal;
+    const highlight = linkPal ? linkPal.highlight : theme.pivotHighlight;
+    const side = linkPal ? linkPal.side : theme.pivotSide;
+
+    ctx.fillStyle = side;
     ctx.beginPath();
     ctx.arc(cx, cy - lift * 0.2, hubR, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillRect(cx - hubR, cy - lift * 1.15, hubR * 2, lift * 0.95);
 
-    ctx.fillStyle = theme.pivotMetal;
+    if (linkPal) {
+      // Toothed gear crown for linked/geared turnstiles
+      const teeth = 8;
+      const outerR = hubR * 1.18;
+      const innerR = hubR * 0.86;
+      const capY = cy - lift * 1.15;
+
+      ctx.save();
+      ctx.translate(cx, capY);
+      ctx.rotate(angleOffset);
+
+      ctx.fillStyle = side;
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / teeth;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r + 2.5;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = metal;
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / teeth;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = highlight;
+      ctx.beginPath();
+      ctx.arc(-hubR * 0.16, -hubR * 0.16, hubR * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = side;
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      return;
+    }
+
+    ctx.fillStyle = metal;
     ctx.beginPath();
     ctx.arc(cx, cy - lift * 1.15, hubR, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = theme.pivotHighlight;
+    ctx.fillStyle = highlight;
     ctx.beginPath();
     ctx.arc(cx - hubR * 0.22, cy - lift * 1.15 - hubR * 0.22, hubR * 0.42, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = theme.pivotSide;
+    ctx.fillStyle = side;
     ctx.beginPath();
     ctx.arc(cx, cy - lift * 1.15, hubR * 0.25, 0, Math.PI * 2);
     ctx.fill();
@@ -1073,6 +1156,11 @@ export class GameRenderer {
             ctx.stroke();
           } else if (tile === 'exit') {
             this.drawExitStairs(ctx, px, py, ts, timeSec);
+          } else {
+            const oneWayDir = getOneWayDir(tile);
+            if (oneWayDir) {
+              this.drawOneWayTile(ctx, px, py, ts, oneWayDir, timeSec);
+            }
           }
 
           if (y > 0 && state.tiles[(y - 1) * state.width + x] === 'wall' && tile !== 'wall') {
@@ -1146,6 +1234,48 @@ export class GameRenderer {
     ctx.stroke();
   }
 
+  private drawOneWayTile(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    py: number,
+    ts: number,
+    dir: Direction,
+    timeSec: number,
+  ): void {
+    const pad = ts * 0.1;
+    const cx = px + ts * 0.5;
+    const cy = py + ts * 0.5;
+
+    // Subtle recessed directional track plate
+    ctx.save();
+    ctx.fillStyle = 'rgba(42, 58, 52, 0.13)';
+    roundedRectPath(ctx, px + pad, py + pad, ts - pad * 2, ts - pad * 2, 6);
+    ctx.fill();
+
+    ctx.translate(cx, cy);
+    ctx.rotate(dirToAngle(dir));
+
+    // Two crisp inlaid chevrons with gentle forward flow pulse
+    const offsets = [-ts * 0.13, ts * 0.11];
+    const halfH = ts * 0.21;
+    const tipDx = ts * 0.13;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(2.2, ts * 0.08);
+
+    offsets.forEach((ox, idx) => {
+      const pulse = 0.55 + 0.45 * Math.sin(timeSec * 3.4 - idx * 1.3);
+      ctx.strokeStyle = `rgba(48, 86, 82, ${0.42 + pulse * 0.36})`;
+      ctx.beginPath();
+      ctx.moveTo(ox - tipDx * 0.55, -halfH);
+      ctx.lineTo(ox + tipDx * 0.65, 0);
+      ctx.lineTo(ox - tipDx * 0.55, halfH);
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
   private drawTurnstileFloorHints(
     ctx: CanvasRenderingContext2D,
     state: GameState,
@@ -1155,9 +1285,13 @@ export class GameRenderer {
     for (const t of state.turnstiles) {
       const cx = ox + (t.pivot.x + 0.5) * ts;
       const cy = oy + (t.pivot.y + 0.5) * ts;
+      const linkPal =
+        t.linkGroup !== undefined
+          ? LINK_GROUP_PALETTES[(t.linkGroup - 1) % LINK_GROUP_PALETTES.length]
+          : null;
       ctx.save();
-      ctx.strokeStyle = 'rgba(70, 56, 40, 0.16)';
-      ctx.lineWidth = Math.max(1.5, ts * 0.04);
+      ctx.strokeStyle = linkPal ? linkPal.ring : 'rgba(70, 56, 40, 0.16)';
+      ctx.lineWidth = Math.max(1.5, ts * (linkPal ? 0.055 : 0.04));
       ctx.setLineDash([ts * 0.14, ts * 0.14]);
       ctx.beginPath();
       ctx.arc(cx, cy, ts * 0.96, 0, Math.PI * 2);

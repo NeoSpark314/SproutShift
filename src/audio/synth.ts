@@ -89,6 +89,13 @@ export class AudioSynth {
     this.tone(480, 390, 0.065, 'sine', 0.09, 0.045);
   }
 
+  playLinkedRotate(): void {
+    // Harmonic double-gear chime for synchronized linked turnstiles
+    this.tone(360, 240, 0.055, 'triangle', 0.1);
+    this.tone(540, 440, 0.07, 'sine', 0.09, 0.035);
+    this.tone(680, 580, 0.08, 'sine', 0.07, 0.07);
+  }
+
   playBump(): void {
     this.tone(120, 72, 0.07, 'sine', 0.09);
   }
