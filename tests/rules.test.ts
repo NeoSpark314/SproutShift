@@ -402,46 +402,55 @@ describe('Linked / Geared Turnstiles', () => {
   });
 });
 
-describe('One-Way Floor Arrows', () => {
-  it('allows entering only along arrow direction and forbids stepping back against it', () => {
+describe('One-Way Floor Arrows (Auto-Glide Valves)', () => {
+  it('auto-glides the player directly past the arrow and blocks reverse or sideways entry', () => {
     const level = makeLevel([
       '#######',
-      '#1.>..#',
-      '#....E#',
+      '#1.>.E#',
+      '#.....#',
       '#######',
     ]);
     const session = new GameSession(level);
 
-    // Move East to (2,1), then East onto '>' at (3,1) -> allowed
+    // Move East to (2,1)
     expect(session.move('E').moved).toBe(true);
-    expect(session.move('E').moved).toBe(true);
-    expect(session.state.players[0].pos).toEqual({ x: 3, y: 1 });
+    // Step East into '>' at (3,1) -> auto-glides directly onto (4,1)!
+    const glide = session.move('E');
+    expect(glide.moved).toBe(true);
+    expect(session.state.players[0].pos).toEqual({ x: 4, y: 1 });
+    expect(
+      glide.events.some(
+        (e) => e.type === 'player_move' && e.glidedTiles?.length === 1 && e.glidedTiles[0].x === 3,
+      ),
+    ).toBe(true);
 
-    // Stepping back West against '>' -> blocked!
+    // Stepping back West into '>' -> blocked!
     expect(session.move('W').moved).toBe(false);
 
-    // Stepping South perpendicular off '>' -> allowed!
+    // Stepping South to (4,2), West to (3,2), trying to enter '>' from South -> blocked!
     expect(session.move('S').moved).toBe(true);
-    expect(session.state.players[0].pos).toEqual({ x: 3, y: 2 });
-
-    // Trying to re-enter '>' from the South (moving North != East) -> blocked!
+    expect(session.move('W').moved).toBe(true);
     expect(session.move('N').moved).toBe(false);
   });
 
-  it('enforces one-way arrow rules on pushed blocks and round-trips in serializer', () => {
+  it('auto-glides pushed blocks past one-way arrows (even straight into pits) and chains arrows', () => {
     const level = makeLevel([
-      '########',
-      '#1A>.~E#',
-      '########',
+      '#########',
+      '#1A>>~E.#',
+      '#########',
     ]);
     const session = new GameSession(level);
-    // Push A East onto '>' -> allowed
-    expect(session.move('E').moved).toBe(true);
-    expect(session.state.blocks[0].cells).toEqual([{ x: 3, y: 1 }]);
+    // Push A East into '>>' -> glides through (3,1) and (4,1) straight into pit '~' at (5,1)!
+    const push = session.move('E');
+    expect(push.moved).toBe(true);
+    expect(session.state.blocks).toHaveLength(0);
+    expect(tileAt(session.state, { x: 5, y: 1 })).toBe('filled_pit');
+    expect(session.state.players[0].pos).toEqual({ x: 2, y: 1 });
 
-    // Push A East off '>' -> allowed
-    expect(session.move('E').moved).toBe(true);
-    expect(session.state.blocks[0].cells).toEqual([{ x: 4, y: 1 }]);
+    // Player glides across '>>' straight onto filled pit (5,1)!
+    const pGlide = session.move('E');
+    expect(pGlide.moved).toBe(true);
+    expect(session.state.players[0].pos).toEqual({ x: 5, y: 1 });
 
     // Round-trip serialization preserves one-way arrows and linkGroup
     const rt = serializeStateToLevel(

@@ -72,6 +72,12 @@ export class AudioSynth {
     this.tone(240, 150, 0.055, 'triangle', 0.06);
   }
 
+  playGlide(): void {
+    // Crisp airy directional boost whoosh
+    this.tone(320, 580, 0.11, 'sine', 0.09);
+    this.tone(480, 740, 0.09, 'triangle', 0.05, 0.025);
+  }
+
   playPush(): void {
     this.tone(165, 92, 0.095, 'triangle', 0.13);
     this.tone(110, 75, 0.08, 'sine', 0.09, 0.015);

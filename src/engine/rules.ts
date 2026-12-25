@@ -249,6 +249,43 @@ export const exitAndWinHook: PostMoveHook = (state, events) => {
 
 const DEFAULT_HOOKS: readonly PostMoveHook[] = [exitAndWinHook];
 
+function resolvePlayerAutoGlide(
+  state: GameState,
+  startPos: Pos,
+  initialDir: Direction,
+  movingPlayerIndex: number,
+): { finalPos: Pos; glidedTiles: Pos[] } | null {
+  let cursor = startPos;
+  let curDir = initialDir;
+  const glidedTiles: Pos[] = [];
+
+  for (let steps = 0; steps < 16; steps++) {
+    const arrow = getOneWayDir(tileAt(state, cursor));
+    if (arrow === null) {
+      return { finalPos: cursor, glidedTiles };
+    }
+    if (arrow !== curDir) {
+      return null;
+    }
+    glidedTiles.push(cursor);
+    const nextPos = addPos(cursor, DIR_DELTA[arrow]);
+    if (!inBounds(state, nextPos)) return null;
+    const nextTile = tileAt(state, nextPos);
+    if (!isWalkableTile(nextTile) || !canEnterTile(nextTile, arrow)) return null;
+    if (findTurnstilePivotAt(state, nextPos)) return null;
+    if (findTurnstileArmAt(state, nextPos)) return null;
+    if (findBlockAt(state, nextPos)) return null;
+    if (findActivePlayerAt(state, nextPos, movingPlayerIndex)) return null;
+    // Prevent gliding back onto the moving player's own origin
+    if (posEq(nextPos, state.players[movingPlayerIndex].pos)) return null;
+
+    cursor = nextPos;
+    curDir = arrow;
+  }
+
+  return null;
+}
+
 /**
  * Execute one cardinal move for the active player. Pure & immutable.
  */
@@ -393,6 +430,24 @@ export function applyMove(
       const nextArms = rotatedArmsById.get(t.id);
       return nextArms ? { ...t, arms: nextArms } : t;
     });
+
+    // If the player landed on a one-way valve after rotating the turnstile, auto-glide past it!
+    let glidedTiles: Pos[] = [];
+    if (getOneWayDir(tileAt(state, finalPlayerPos)) !== null) {
+      const postRotateState: GameState = { ...state, turnstiles: nextTurnstiles };
+      const glide = resolvePlayerAutoGlide(
+        postRotateState,
+        finalPlayerPos,
+        dir,
+        state.activePlayerIndex,
+      );
+      if (!glide) {
+        return bump('oneway_blocked');
+      }
+      finalPlayerPos = glide.finalPos;
+      glidedTiles = glide.glidedTiles;
+    }
+
     const nextPlayers = state.players.map((p, i) =>
       i === state.activePlayerIndex ? { ...p, pos: finalPlayerPos, facing: dir } : p,
     );
@@ -414,6 +469,7 @@ export function applyMove(
       to: finalPlayerPos,
       dir,
       ...(passThrough ? { passThrough } : {}),
+      ...(glidedTiles.length > 0 ? { glidedTiles } : {}),
     });
 
     let nextState: GameState = {
@@ -445,7 +501,7 @@ export function applyMove(
       }
     }
 
-    const newCells = sortCells(block.cells.map((c) => addPos(c, delta)));
+    let newCells = sortCells(block.cells.map((c) => addPos(c, delta)));
     for (const nc of newCells) {
       if (!isCellFreeForBlock(state, nc, block.id)) {
         return bump('block_blocked');
@@ -453,6 +509,31 @@ export function applyMove(
       if (!canEnterTile(tileAt(state, nc), dir)) {
         return bump('block_oneway');
       }
+    }
+
+    // Auto-glide block past any one-way arrow tiles it enters along `dir`
+    const blockGlidedTiles: Pos[] = [];
+    for (let gStep = 0; gStep < 16; gStep++) {
+      const arrowCells = newCells.filter((c) => getOneWayDir(tileAt(state, c)) !== null);
+      if (arrowCells.length === 0) break;
+      if (arrowCells.some((c) => getOneWayDir(tileAt(state, c)) !== dir)) {
+        return bump('block_oneway');
+      }
+      for (const ac of arrowCells) {
+        if (!blockGlidedTiles.some((p) => posEq(p, ac))) {
+          blockGlidedTiles.push(ac);
+        }
+      }
+      const glidedNext = sortCells(newCells.map((c) => addPos(c, delta)));
+      for (const nc of glidedNext) {
+        if (!isCellFreeForBlock(state, nc, block.id)) {
+          return bump('block_blocked');
+        }
+        if (!canEnterTile(tileAt(state, nc), dir)) {
+          return bump('block_oneway');
+        }
+      }
+      newCells = glidedNext;
     }
 
     // Kwirk Overhang Rule: block falls into pits ONLY if ALL of its new cells are pits
@@ -474,8 +555,25 @@ export function applyMove(
       ? state.blocks.filter((b) => b.id !== block.id)
       : state.blocks.map((b) => (b.id === block.id ? { ...b, cells: newCells } : b));
 
+    let finalPlayerPos = target;
+    let playerGlidedTiles: Pos[] = [];
+    if (getOneWayDir(steppedTile) !== null) {
+      const postBlockState: GameState = { ...state, tiles: nextTiles, blocks: nextBlocks };
+      const glide = resolvePlayerAutoGlide(
+        postBlockState,
+        target,
+        dir,
+        state.activePlayerIndex,
+      );
+      if (!glide) {
+        return bump('oneway_blocked');
+      }
+      finalPlayerPos = glide.finalPos;
+      playerGlidedTiles = glide.glidedTiles;
+    }
+
     const nextPlayers = state.players.map((p, i) =>
-      i === state.activePlayerIndex ? { ...p, pos: target, facing: dir } : p,
+      i === state.activePlayerIndex ? { ...p, pos: finalPlayerPos, facing: dir } : p,
     );
 
     events.push({
@@ -484,6 +582,7 @@ export function applyMove(
       fromCells: block.cells,
       toCells: newCells,
       dir,
+      ...(blockGlidedTiles.length > 0 ? { glidedTiles: blockGlidedTiles } : {}),
     });
     if (fallsIntoPit) {
       events.push({
@@ -496,8 +595,9 @@ export function applyMove(
       type: 'player_move',
       playerId: player.id,
       from: player.pos,
-      to: target,
+      to: finalPlayerPos,
       dir,
+      ...(playerGlidedTiles.length > 0 ? { glidedTiles: playerGlidedTiles } : {}),
     });
 
     let nextState: GameState = {
@@ -515,7 +615,7 @@ export function applyMove(
     return { state: nextState, moved: true, events };
   }
 
-  // 3. Normal walkable step (floor / filled_pit / one-way / exit)
+  // 3. Normal walkable step (floor / filled_pit / auto-glide one-way / exit)
   if (!isWalkableTile(targetTile)) {
     return bump('pit');
   }
@@ -523,16 +623,28 @@ export function applyMove(
     return bump('oneway');
   }
 
+  let finalPos = target;
+  let glidedTiles: Pos[] = [];
+  if (getOneWayDir(targetTile) !== null) {
+    const glide = resolvePlayerAutoGlide(state, target, dir, state.activePlayerIndex);
+    if (!glide) {
+      return bump('oneway_blocked');
+    }
+    finalPos = glide.finalPos;
+    glidedTiles = glide.glidedTiles;
+  }
+
   const nextPlayers = state.players.map((p, i) =>
-    i === state.activePlayerIndex ? { ...p, pos: target, facing: dir } : p,
+    i === state.activePlayerIndex ? { ...p, pos: finalPos, facing: dir } : p,
   );
 
   events.push({
     type: 'player_move',
     playerId: player.id,
     from: player.pos,
-    to: target,
+    to: finalPos,
     dir,
+    ...(glidedTiles.length > 0 ? { passThrough: target, glidedTiles } : {}),
   });
 
   let nextState: GameState = {

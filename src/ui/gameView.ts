@@ -345,7 +345,14 @@ export class GameView {
         playedPrimary = true;
       }
     }
-    if (!playedPrimary && events.some((e) => e.type === 'player_move')) {
+    const hasGlide = events.some(
+      (e) =>
+        (e.type === 'player_move' || e.type === 'block_push') &&
+        Boolean(e.glidedTiles && e.glidedTiles.length > 0),
+    );
+    if (!playedPrimary && hasGlide) {
+      this.audio.playGlide();
+    } else if (!playedPrimary && events.some((e) => e.type === 'player_move')) {
       this.audio.playStep();
     }
   }

@@ -229,8 +229,14 @@ export class GameRenderer {
             from: ev.from,
             to: ev.to,
             start: now,
-            duration: dist > 1 ? 150 : 110,
+            duration: dist > 1 ? Math.min(200, 125 + dist * 22) : 110,
           });
+          if (ev.glidedTiles && ev.glidedTiles.length > 0) {
+            for (const gt of ev.glidedTiles) {
+              const px = this.cellCenterPx(gt);
+              this.particles.spawnDust(px.x, px.y, 4);
+            }
+          }
           break;
         }
         case 'player_bump': {
@@ -242,12 +248,14 @@ export class GameRenderer {
           break;
         }
         case 'block_push': {
-          const d = DIR_DELTA[ev.dir];
+          const dx = ev.fromCells[0].x - ev.toCells[0].x;
+          const dy = ev.fromCells[0].y - ev.toCells[0].y;
+          const dist = Math.abs(dx) + Math.abs(dy);
           this.blockAnims.set(ev.blockId, {
-            dx: -d.x,
-            dy: -d.y,
+            dx,
+            dy,
             start: now,
-            duration: 115,
+            duration: dist > 1 ? Math.min(210, 120 + dist * 26) : 115,
           });
           const mid = ev.toCells[Math.floor(ev.toCells.length / 2)];
           const px = this.cellCenterPx(mid);

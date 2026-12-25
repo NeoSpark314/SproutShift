@@ -142,6 +142,7 @@ export type MoveEvent =
       readonly to: Pos;
       readonly dir: Direction;
       readonly passThrough?: Pos;
+      readonly glidedTiles?: readonly Pos[];
     }
   | {
       readonly type: 'player_bump';
@@ -161,6 +162,7 @@ export type MoveEvent =
       readonly fromCells: readonly Pos[];
       readonly toCells: readonly Pos[];
       readonly dir: Direction;
+      readonly glidedTiles?: readonly Pos[];
     }
   | {
       readonly type: 'block_drop';

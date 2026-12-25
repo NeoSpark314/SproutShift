@@ -164,8 +164,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         const set = blockDirs.get(ev.blockId) ?? new Set<Direction>();
         set.add(ev.dir);
         blockDirs.set(ev.blockId, set);
-        for (const c of ev.toCells) {
-          if (getOneWayDir(tileAt(activeState, c)) !== null) {
+        if (ev.glidedTiles) {
+          for (const c of ev.glidedTiles) {
             oneWayCrossings++;
             crossedOneWayKeys.add(`${c.x},${c.y}`);
           }
@@ -178,18 +178,15 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         stepHasAction = true;
         turnstileCounts.set(ev.turnstileId, (turnstileCounts.get(ev.turnstileId) ?? 0) + 1);
       } else if (ev.type === 'player_move') {
-        if (ev.passThrough) {
+        if (ev.passThrough && !ev.glidedTiles?.length) {
           revolvingPasses++;
           stepHasAction = true;
         }
-        if (getOneWayDir(tileAt(activeState, ev.to)) !== null) {
-          oneWayCrossings++;
-          crossedOneWayKeys.add(`${ev.to.x},${ev.to.y}`);
-          stepHasAction = true;
-        }
-        if (ev.passThrough && getOneWayDir(tileAt(activeState, ev.passThrough)) !== null) {
-          oneWayCrossings++;
-          crossedOneWayKeys.add(`${ev.passThrough.x},${ev.passThrough.y}`);
+        if (ev.glidedTiles && ev.glidedTiles.length > 0) {
+          for (const c of ev.glidedTiles) {
+            oneWayCrossings++;
+            crossedOneWayKeys.add(`${c.x},${c.y}`);
+          }
           stepHasAction = true;
         }
       }
@@ -262,6 +259,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         const nextTile = tileAt(initial, { x: ax + d.x, y: ay + d.y });
         if (prevTile === 'wall' || nextTile === 'wall') continue;
 
+        // Under auto-glide, crossing '>' costs 1 move instead of 2 floor steps;
+        // so ANY strict shortening when replacing '>' with '.' guarantees a real >=2-tile backward shortcut!
         const asFloorGrid = level.grid.map((row, y) =>
           y === ay ? row.slice(0, ax) + '.' + row.slice(ax + 1) : row,
         );
@@ -272,7 +271,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         const blocksShortcut =
           asFloorRes.solvable &&
           asFloorRes.optimalMoves !== null &&
-          asFloorRes.optimalMoves <= optimalMoves - 2;
+          asFloorRes.optimalMoves < optimalMoves;
         if (!blocksShortcut) continue;
 
         const asWallGrid = level.grid.map((row, y) =>
