@@ -83,12 +83,120 @@ function computeSymmetryAndChunkiness(level: LevelDef): {
 }
 
 /**
+ * Ultra-fast static reachability check for a single sprout on the frozen initial board
+ * (walls, pits, blocks, turnstile pivots & arms are all treated as solid).
+ * Returns true iff the sprout can reach the exit solely by walking / auto-gliding.
+ */
+function canPlayerWalkToExitStatic(initial: GameState, playerIdx: number): boolean {
+  const player = initial.players[playerIdx];
+  if (!player || player.exited) return true;
+
+  const w = initial.width;
+  const h = initial.height;
+  const n = w * h;
+  const solid = new Uint8Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const t = initial.tiles[i];
+    if (t === 'wall' || t === 'pit') solid[i] = 1;
+  }
+  for (const b of initial.blocks) {
+    for (const c of b.cells) solid[c.y * w + c.x] = 1;
+  }
+  for (const t of initial.turnstiles) {
+    solid[t.pivot.y * w + t.pivot.x] = 1;
+    for (const a of t.arms) {
+      const ax = t.pivot.x + DIR_DELTA[a].x;
+      const ay = t.pivot.y + DIR_DELTA[a].y;
+      if (ax >= 0 && ax < w && ay >= 0 && ay < h) solid[ay * w + ax] = 1;
+    }
+  }
+
+  const startIdx = player.pos.y * w + player.pos.x;
+  const visited = new Uint8Array(n);
+  visited[startIdx] = 1;
+  const q = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  q[tail++] = startIdx;
+
+  while (head < tail) {
+    const u = q[head++];
+    const ux = u % w;
+    const uy = (u - ux) / w;
+    const uArrow = getOneWayDir(initial.tiles[u]);
+
+    for (let dIdx = 0; dIdx < DIRECTIONS.length; dIdx++) {
+      const dir = DIRECTIONS[dIdx];
+      const d = DIR_DELTA[dir];
+      if (uArrow !== null) {
+        const dA = DIR_DELTA[uArrow];
+        if (dA.x === -d.x && dA.y === -d.y) continue;
+      }
+      const nx = ux + d.x;
+      const ny = uy + d.y;
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+      const v = ny * w + nx;
+      if (solid[v]) continue;
+
+      const vArrow = getOneWayDir(initial.tiles[v]);
+      if (vArrow !== null && vArrow !== dir) continue;
+
+      // Resolve static auto-glide chain along `dir`
+      let landing = v;
+      if (vArrow !== null) {
+        let cx = nx;
+        let cy = ny;
+        let ok = false;
+        for (let step = 0; step < 16; step++) {
+          const cIdx = cy * w + cx;
+          const arrow = getOneWayDir(initial.tiles[cIdx]);
+          if (arrow === null) {
+            landing = cIdx;
+            ok = true;
+            break;
+          }
+          if (arrow !== dir) break;
+          const gx = cx + d.x;
+          const gy = cy + d.y;
+          if (gx < 0 || gx >= w || gy < 0 || gy >= h) break;
+          const gIdx = gy * w + gx;
+          if (solid[gIdx]) break;
+          const gArrow = getOneWayDir(initial.tiles[gIdx]);
+          if (gArrow !== null && gArrow !== dir) break;
+          if (gIdx === u) break;
+          cx = gx;
+          cy = gy;
+        }
+        if (!ok) continue;
+      }
+
+      if (initial.tiles[landing] === 'exit') return true;
+      if (!visited[landing]) {
+        visited[landing] = 1;
+        q[tail++] = landing;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
  * Returns true if the level can be solved using ONLY plain walking / auto-gliding,
  * without pushing any block or rotating any turnstile.
  */
 export function hasWalkOnlyBypass(level: LevelDef, maxStates = 15_000): boolean {
   const initial = parseLevel(level);
   if (initial.status === 'won') return true;
+
+  // Fast 5-microsecond per-player static reachability filter:
+  // if ANY sprout cannot reach the exit on the frozen board, walk-only bypass is impossible.
+  for (let i = 0; i < initial.players.length; i++) {
+    if (!canPlayerWalkToExitStatic(initial, i)) return false;
+  }
+  // For single-sprout levels, static reachability is both necessary and sufficient!
+  if (initial.players.length === 1) return true;
 
   const visited = new Set<string>([hashGameState(initial)]);
   const queue: GameState[] = [initial];
@@ -136,7 +244,7 @@ export function checkCoopRequired(level: LevelDef, maxStates = 25_000): boolean 
       players: [initial.players[i]],
       activePlayerIndex: 0,
     };
-    const soloRes = solveState(soloState, { maxStates });
+    const soloRes = solveState(soloState, { maxStates, skipDiagnostics: true });
     if (!soloRes.solvable && !soloRes.exhausted) {
       return true;
     }
@@ -182,7 +290,7 @@ export function hasOptionalMechanismBypass(level: LevelDef, maxStates = 20_000):
       tiles,
       turnstiles: initial.turnstiles.filter((x) => !memberIds.has(x.id)),
     };
-    const frozenRes = solveState(frozenState, { maxStates });
+    const frozenRes = solveState(frozenState, { maxStates, skipDiagnostics: true });
     if (frozenRes.solvable) {
       return true;
     }
@@ -199,7 +307,7 @@ export function hasOptionalMechanismBypass(level: LevelDef, maxStates = 20_000):
       tiles,
       blocks: initial.blocks.filter((x) => x.id !== b.id),
     };
-    const frozenRes = solveState(frozenState, { maxStates });
+    const frozenRes = solveState(frozenState, { maxStates, skipDiagnostics: true });
     if (frozenRes.solvable) {
       return true;
     }
@@ -215,7 +323,10 @@ export interface AnalyzeOptions extends SolveOptions {
 
 export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): PuzzleAnalysis {
   const maxStates = options.maxStates ?? 40_000;
-  const solveResult = solveLevel(level, { maxStates });
+  const solveResult = solveLevel(level, {
+    maxStates,
+    ...(options.maxMoves !== undefined ? { maxMoves: options.maxMoves } : {}),
+  });
   const { symmetryScore, chunkinessScore } = computeSymmetryAndChunkiness(level);
   const aestheticScore = Math.round((symmetryScore * 0.55 + chunkinessScore * 0.45) * 100);
 
@@ -371,7 +482,11 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         ...level,
         turnstiles: level.turnstiles?.map((t) => ({ x: t.x, y: t.y, arms: t.arms })),
       };
-      const unlinkedRes = solveLevel(unlinked, { maxStates: Math.min(maxStates, 25_000) });
+      const unlinkedRes = solveLevel(unlinked, {
+        maxStates: Math.min(maxStates, 25_000),
+        maxMoves: optimalMoves + 1,
+        skipDiagnostics: true,
+      });
       if (
         !unlinkedRes.solvable ||
         unlinkedRes.optimalMoves === null ||
@@ -409,7 +524,11 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         );
         const asFloorRes = solveLevel(
           { ...level, grid: asFloorGrid },
-          { maxStates: Math.min(maxStates, 20_000) },
+          {
+            maxStates: Math.min(maxStates, 20_000),
+            maxMoves: optimalMoves - 1,
+            skipDiagnostics: true,
+          },
         );
         const blocksShortcut =
           asFloorRes.solvable &&
@@ -422,7 +541,11 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         );
         const asWallRes = solveLevel(
           { ...level, grid: asWallGrid },
-          { maxStates: Math.min(maxStates, 20_000) },
+          {
+            maxStates: Math.min(maxStates, 20_000),
+            maxMoves: optimalMoves,
+            skipDiagnostics: true,
+          },
         );
         const passageNeeded =
           !asWallRes.solvable ||

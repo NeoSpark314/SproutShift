@@ -1,121 +1,90 @@
+import os from 'node:os';
+import { Worker } from 'node:worker_threads';
 import {
   analyzeLevel,
   hasOptionalMechanismBypass,
-  PuzzleAnalysis,
 } from '../../src/engine/analyzer.ts';
 import { LevelDef } from '../../src/engine/types.ts';
-import { classifySizeTier, PackConfig, Rng, SizeTier } from './config.ts';
-import { mutateLevel } from './mutate.ts';
+import { classifySizeTier, PackConfig, SizeTier } from './config.ts';
 import { sculptAndPrune } from './prune.ts';
-import { generateSeedCandidate } from './templates.ts';
+import { ArchiveEntry, getNicheKey, meetsPackCriteria, runSearchShard } from './search.ts';
 
-interface PoolItem {
-  level: LevelDef;
-  lineage: number;
+export type { ArchiveEntry };
+export { meetsPackCriteria };
+
+function defaultWorkerCount(): number {
+  const cpus =
+    typeof os.availableParallelism === 'function'
+      ? os.availableParallelism()
+      : os.cpus().length;
+  return Math.max(1, Math.min(16, cpus - 2));
 }
 
-export interface ArchiveEntry {
-  level: LevelDef;
-  analysis: PuzzleAnalysis;
-  lineage: number;
+function runWorkerShard(
+  pack: PackConfig,
+  seed: number,
+  iterations: number,
+  lineageOffset: number,
+): Promise<ArchiveEntry[]> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+      workerData: { pack, seed, iterations, lineageOffset },
+    });
+    worker.once('message', (entries: ArchiveEntry[]) => resolve(entries));
+    worker.once('error', reject);
+    worker.once('exit', (code) => {
+      if (code !== 0) reject(new Error(`PCG worker exited with code ${code}`));
+    });
+  });
 }
 
-export function meetsPackCriteria(pack: PackConfig, a: PuzzleAnalysis): boolean {
-  if (!a.solvable || a.exhausted) return false;
-  if (a.optimalMoves < pack.minMoves || a.optimalMoves > pack.maxMoves) return false;
-  if (a.unusedBlocks > 0 || a.unusedTurnstiles > 0) return false;
-  if (a.actionDensity < 0.22) return false;
-  if (a.statesExplored < 25) return false;
-  if (a.walkOnlyBypass) return false;
-
-  if (a.totalOneWayTiles > 0 && a.distinctOneWaysCrossed < a.totalOneWayTiles) {
-    return false;
-  }
-
-  if (pack.id === 'gears') {
-    return a.linkedSpins >= 1 && a.linkEssential && a.totalOneWayTiles === 0;
-  }
-  if (pack.id === 'oneway') {
-    return a.oneWayEssential && a.distinctOneWaysCrossed >= 1;
-  }
-  return a.coopRequired && a.forcedSwitches >= 1 && (a.linkEssential || a.oneWayEssential);
-}
-
-function getNicheKey(level: LevelDef, a: PuzzleAnalysis, lineage: number): string {
-  const tier = classifySizeTier(level);
-  const moveBucket = Math.floor(a.optimalMoves / 4);
-  const mechSig = [
-    a.blockDrops > 0 ? 'B' : '',
-    a.overhangEvents > 0 ? 'O' : '',
-    a.multiSpinTurnstiles > 0 ? 'M' : '',
-    a.distinctLinkGroupsUsed >= 2 ? 'GG' : a.linkedSpins > 0 ? 'G' : '',
-    a.oneWayCrossings > 0 ? 'W' : '',
-    a.forcedSwitches > 0 ? 'C' : '',
-  ].join('');
-  return `${lineage}:${tier}:${moveBucket}:${mechSig}`;
-}
-
-export function generatePack(pack: PackConfig): ArchiveEntry[] {
-  const rng = new Rng(pack.seed);
-  const archive = new Map<string, ArchiveEntry>();
-  const pool: PoolItem[] = [];
-  let nextLineage = 1;
-
-  console.log(`\n🔍 Generating "${pack.worldName}" (target ${pack.targetCount}, ${pack.iterations} iterations)...`);
-
-  for (let i = 0; i < pack.iterations; i++) {
-    let candidate: LevelDef | null = null;
-    let lineage = 0;
-
-    if (pool.length === 0 || rng.chance(0.5)) {
-      candidate = generateSeedCandidate(rng, pack);
-      lineage = nextLineage++;
-    } else {
-      const parent = rng.pick(pool);
-      candidate = mutateLevel(rng, parent.level, pack);
-      lineage = parent.lineage;
-    }
-    if (!candidate) continue;
-
-    const fast = analyzeLevel(candidate, { maxStates: 8_000, checkEssentiality: false });
-    if (
-      !fast.solvable ||
-      fast.optimalMoves < pack.minMoves - 2 ||
-      fast.optimalMoves > pack.maxMoves + 4
-    ) {
-      continue;
-    }
-
-    if (fast.interestingness >= 34 && fast.unusedBlocks === 0 && fast.unusedTurnstiles === 0) {
-      pool.push({ level: candidate, lineage });
-      if (pool.length > 110) {
-        pool.splice(rng.int(0, pool.length - 1), 1);
-      }
-    }
-
-    if (pack.id === 'gears' && fast.linkedSpins === 0) continue;
-    if (pack.id === 'oneway' && fast.distinctOneWaysCrossed === 0) continue;
-    if (pack.id === 'master' && fast.forcedSwitches === 0) continue;
-
-    const quickPruned =
-      fast.totalOneWayTiles > fast.distinctOneWaysCrossed
-        ? sculptAndPrune(candidate, 12_000)
-        : candidate;
-
-    const full = analyzeLevel(quickPruned, { maxStates: 15_000, checkEssentiality: true });
-    if (!meetsPackCriteria(pack, full)) continue;
-
-    const niche = getNicheKey(quickPruned, full, lineage);
-    const existing = archive.get(niche);
-    if (!existing || full.interestingness > existing.analysis.interestingness) {
-      archive.set(niche, { level: quickPruned, analysis: full, lineage });
-      pool.push({ level: quickPruned, lineage });
-    }
-  }
-
-  const ranked = [...archive.values()].sort(
-    (a, b) => b.analysis.interestingness - a.analysis.interestingness,
+export async function generatePack(
+  pack: PackConfig,
+  requestedWorkers?: number,
+): Promise<{ entries: ArchiveEntry[]; durationMs: number; workersUsed: number }> {
+  const start = performance.now();
+  const workers = Math.max(
+    1,
+    Math.min(pack.iterations, requestedWorkers ?? defaultWorkerCount()),
   );
+
+  console.log(
+    `\n🔍 Generating "${pack.worldName}" (target ${pack.targetCount}, ${pack.iterations} iterations, ${workers} worker${workers > 1 ? 's' : ''})...`,
+  );
+
+  let rawEntries: ArchiveEntry[];
+  if (workers === 1) {
+    rawEntries = runSearchShard(pack, pack.seed, pack.iterations, 0);
+  } else {
+    const baseIters = Math.floor(pack.iterations / workers);
+    const remainder = pack.iterations % workers;
+    const tasks: Promise<ArchiveEntry[]>[] = [];
+    for (let w = 0; w < workers; w++) {
+      const shardIters = baseIters + (w < remainder ? 1 : 0);
+      const shardSeed = (pack.seed + w * 104729) >>> 0;
+      const lineageOffset = w * 1_000_000;
+      tasks.push(runWorkerShard(pack, shardSeed, shardIters, lineageOffset));
+    }
+    const shardResults = await Promise.all(tasks);
+    rawEntries = shardResults.flat();
+  }
+
+  // Merge deterministically across all worker archives
+  const archive = new Map<string, ArchiveEntry>();
+  for (const entry of rawEntries) {
+    const niche = getNicheKey(entry.level, entry.analysis, entry.lineage);
+    const existing = archive.get(niche);
+    if (!existing || entry.analysis.interestingness > existing.analysis.interestingness) {
+      archive.set(niche, entry);
+    }
+  }
+
+  const ranked = [...archive.values()].sort((a, b) => {
+    if (b.analysis.interestingness !== a.analysis.interestingness) {
+      return b.analysis.interestingness - a.analysis.interestingness;
+    }
+    return a.lineage - b.lineage;
+  });
 
   const curated: ArchiveEntry[] = [];
   const usedLineages = new Set<number>();
@@ -138,7 +107,11 @@ export function generatePack(pack: PackConfig): ArchiveEntry[] {
       if ((dimCounts.get(dimKey) ?? 0) >= maxPerDim) continue;
 
       const sculpted = sculptAndPrune(entry.level, 55_000);
-      const verified = analyzeLevel(sculpted, { maxStates: 75_000, checkEssentiality: true });
+      const verified = analyzeLevel(sculpted, {
+        maxStates: 75_000,
+        maxMoves: pack.maxMoves,
+        checkEssentiality: true,
+      });
       if (!meetsPackCriteria(pack, verified)) continue;
       if (hasOptionalMechanismBypass(sculpted, 30_000)) continue;
 
@@ -168,7 +141,7 @@ export function generatePack(pack: PackConfig): ArchiveEntry[] {
       : a.analysis.optimalMoves - b.analysis.optimalMoves,
   );
 
-  return curated.map((item, idx) => {
+  const entries = curated.map((item, idx) => {
     const num = String(idx + 1).padStart(2, '0');
     const name = pack.names[idx % pack.names.length];
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -185,6 +158,12 @@ export function generatePack(pack: PackConfig): ArchiveEntry[] {
     };
     return { level: finalLevel, analysis: item.analysis, lineage: item.lineage };
   });
+
+  return {
+    entries,
+    durationMs: performance.now() - start,
+    workersUsed: workers,
+  };
 }
 
 export function formatPackFile(pack: PackConfig, entries: readonly ArchiveEntry[]): string {

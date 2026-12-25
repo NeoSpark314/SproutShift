@@ -132,7 +132,10 @@ export function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
         const sensible = isSensibleArrowSpot(g, x, y, ch);
 
         g[y][x] = '.';
-        const asFloor = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        const asFloor = solveLevel(
+          { ...current, grid: gridToStrings(g) },
+          { maxStates: 20_000, maxMoves: curMoves + 4, skipDiagnostics: true },
+        );
         if (asFloor.solvable && asFloor.optimalMoves !== null && asFloor.optimalMoves >= curMoves) {
           current = { ...current, grid: gridToStrings(g) };
           solved = asFloor;
@@ -140,7 +143,10 @@ export function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
         }
 
         g[y][x] = '#';
-        const asWall = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        const asWall = solveLevel(
+          { ...current, grid: gridToStrings(g) },
+          { maxStates: 20_000, maxMoves: curMoves, skipDiagnostics: true },
+        );
         if (
           asWall.solvable &&
           asWall.optimalMoves !== null &&
@@ -181,7 +187,10 @@ export function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
         const curMoves = solved.optimalMoves ?? 0;
 
         g[y][x] = '.';
-        const asFloor = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        const asFloor = solveLevel(
+          { ...current, grid: gridToStrings(g) },
+          { maxStates: 20_000, maxMoves: curMoves, skipDiagnostics: true },
+        );
         if (asFloor.solvable && asFloor.optimalMoves === curMoves) {
           current = { ...current, grid: gridToStrings(g) };
           solved = asFloor;
@@ -189,7 +198,10 @@ export function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
         }
 
         g[y][x] = '#';
-        const asWall = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        const asWall = solveLevel(
+          { ...current, grid: gridToStrings(g) },
+          { maxStates: 20_000, maxMoves: curMoves, skipDiagnostics: true },
+        );
         if (asWall.solvable && asWall.optimalMoves === curMoves) {
           current = { ...current, grid: gridToStrings(g) };
           solved = asWall;
@@ -252,7 +264,11 @@ export function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
       { ...st, tiles: sculptedTiles },
       { id: current.id, world: current.world, name: current.name },
     );
-    const check = solveLevel(sculpted, { maxStates });
+    const check = solveLevel(sculpted, {
+      maxStates,
+      maxMoves: solved.optimalMoves ?? undefined,
+      skipDiagnostics: true,
+    });
     if (check.solvable && check.optimalMoves === solved.optimalMoves) {
       current = sculpted;
     }

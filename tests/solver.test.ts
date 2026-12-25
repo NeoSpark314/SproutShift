@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatSolution, solveLevel } from '../src/engine/solver.ts';
+import { hasWalkOnlyBypass } from '../src/engine/analyzer.ts';
+import { parseLevel } from '../src/engine/parser.ts';
+import { computeExitDistanceTable, formatSolution, solveLevel } from '../src/engine/solver.ts';
 import { LevelDef } from '../src/engine/types.ts';
 
-describe('BFS Optimal Solver', () => {
+describe('Optimal A* Solver & Precomputation', () => {
   it('finds exact optimal solution for block + pit puzzle and flags unused blocks', () => {
     const level: LevelDef = {
       id: 'solver-1',
@@ -57,5 +59,77 @@ describe('BFS Optimal Solver', () => {
     expect(res.solvable).toBe(true);
     expect(res.optimalMoves).not.toBeNull();
     expect(res.diagnostics?.turnstilesRotated).toEqual(['T1']);
+  });
+
+  it('respects maxMoves pruning bound accurately', () => {
+    const level: LevelDef = {
+      id: 'solver-bound',
+      world: 1,
+      name: 'Bounded Bridge',
+      grid: [
+        '########',
+        '#1.A~E.#',
+        '########',
+      ],
+    };
+    const exact = solveLevel(level, { maxMoves: 4, skipDiagnostics: true });
+    expect(exact.solvable).toBe(true);
+    expect(exact.optimalMoves).toBe(4);
+    expect(exact.diagnostics).toBeNull();
+
+    const tooTight = solveLevel(level, { maxMoves: 3, skipDiagnostics: true });
+    expect(tooTight.solvable).toBe(false);
+    expect(tooTight.exhausted).toBe(false);
+  });
+
+  it('precomputed static exit distance accounts for auto-glide and revolving shortcuts', () => {
+    const level: LevelDef = {
+      id: 'solver-heuristic',
+      world: 6,
+      name: 'Glide & Revolve',
+      grid: [
+        '##########',
+        '#1.>..E..#',
+        '#....*...#',
+        '#........#',
+        '##########',
+      ],
+      turnstiles: [{ x: 5, y: 2, arms: ['N', 'W'] }],
+    };
+    const st = parseLevel(level);
+    const dist = computeExitDistanceTable(st);
+    const p1 = st.players[0].pos;
+    const solved = solveLevel(level);
+    expect(solved.solvable).toBe(true);
+    // Player glides from (2,1) across '>' at (3,1) to (4,1) in 1 move,
+    // then revolves through N-arm at (5,1) directly onto Exit at (6,1) in 1 move!
+    expect(solved.optimalMoves).toBe(3);
+    expect(dist[p1.y * st.width + p1.x]).toBeGreaterThan(0);
+    expect(dist[p1.y * st.width + p1.x]).toBeLessThanOrEqual(solved.optimalMoves!);
+  });
+
+  it('fast static walk-only bypass detector distinguishes walkable vs blocked boards', () => {
+    const walkable: LevelDef = {
+      id: 'walk-yes',
+      world: 1,
+      name: 'Walkable',
+      grid: [
+        '#######',
+        '#1.>E.#',
+        '#######',
+      ],
+    };
+    const blocked: LevelDef = {
+      id: 'walk-no',
+      world: 1,
+      name: 'Blocked',
+      grid: [
+        '#######',
+        '#1A~E.#',
+        '#######',
+      ],
+    };
+    expect(hasWalkOnlyBypass(walkable)).toBe(true);
+    expect(hasWalkOnlyBypass(blocked)).toBe(false);
   });
 });

@@ -248,6 +248,25 @@ export const exitAndWinHook: PostMoveHook = (state, events) => {
 };
 
 const DEFAULT_HOOKS: readonly PostMoveHook[] = [exitAndWinHook];
+const EMPTY_EVENTS: readonly MoveEvent[] = [];
+
+function resolveExitAndWinFast(state: GameState): GameState {
+  const active = state.players[state.activePlayerIndex];
+  if (!active || active.exited) return state;
+  if (tileAt(state, active.pos) !== 'exit') return state;
+
+  const updatedPlayers = state.players.map((p, idx) =>
+    idx === state.activePlayerIndex ? { ...p, exited: true } : p,
+  );
+  if (updatedPlayers.every((p) => p.exited)) {
+    return { ...state, players: updatedPlayers, status: 'won' };
+  }
+  return {
+    ...state,
+    players: updatedPlayers,
+    activePlayerIndex: findNextActivePlayerIndex(updatedPlayers, state.activePlayerIndex),
+  };
+}
 
 function resolvePlayerAutoGlide(
   state: GameState,
@@ -293,21 +312,25 @@ export function applyMove(
   state: GameState,
   dir: Direction,
   hooks: readonly PostMoveHook[] = DEFAULT_HOOKS,
+  collectEvents = true,
 ): StepResult {
   if (state.status === 'won') {
-    return { state, moved: false, events: [] };
+    return { state, moved: false, events: EMPTY_EVENTS };
   }
 
   const player = state.players[state.activePlayerIndex];
   if (!player || player.exited) {
-    return { state, moved: false, events: [] };
+    return { state, moved: false, events: EMPTY_EVENTS };
   }
 
   const delta = DIR_DELTA[dir];
   const target = addPos(player.pos, delta);
-  const events: MoveEvent[] = [];
+  const events: MoveEvent[] = collectEvents ? [] : (EMPTY_EVENTS as MoveEvent[]);
 
   const bump = (reason: string): StepResult => {
+    if (!collectEvents) {
+      return { state, moved: false, events: EMPTY_EVENTS };
+    }
     const facingState: GameState =
       player.facing === dir
         ? state
@@ -452,25 +475,27 @@ export function applyMove(
       i === state.activePlayerIndex ? { ...p, pos: finalPlayerPos, facing: dir } : p,
     );
 
-    for (const ts of rotatingGroup) {
+    if (collectEvents) {
+      for (const ts of rotatingGroup) {
+        events.push({
+          type: 'turnstile_rotate',
+          turnstileId: ts.id,
+          pivot: ts.pivot,
+          fromArms: ts.arms,
+          toArms: rotatedArmsById.get(ts.id)!,
+          rotation: rot,
+        });
+      }
       events.push({
-        type: 'turnstile_rotate',
-        turnstileId: ts.id,
-        pivot: ts.pivot,
-        fromArms: ts.arms,
-        toArms: rotatedArmsById.get(ts.id)!,
-        rotation: rot,
+        type: 'player_move',
+        playerId: player.id,
+        from: player.pos,
+        to: finalPlayerPos,
+        dir,
+        ...(passThrough ? { passThrough } : {}),
+        ...(glidedTiles.length > 0 ? { glidedTiles } : {}),
       });
     }
-    events.push({
-      type: 'player_move',
-      playerId: player.id,
-      from: player.pos,
-      to: finalPlayerPos,
-      dir,
-      ...(passThrough ? { passThrough } : {}),
-      ...(glidedTiles.length > 0 ? { glidedTiles } : {}),
-    });
 
     let nextState: GameState = {
       ...state,
@@ -479,8 +504,12 @@ export function applyMove(
       moves: state.moves + 1,
     };
 
-    for (const hook of hooks) {
-      nextState = hook(nextState, events);
+    if (!collectEvents && hooks === DEFAULT_HOOKS) {
+      nextState = resolveExitAndWinFast(nextState);
+    } else {
+      for (const hook of hooks) {
+        nextState = hook(nextState, events);
+      }
     }
 
     return { state: nextState, moved: true, events };
@@ -576,29 +605,31 @@ export function applyMove(
       i === state.activePlayerIndex ? { ...p, pos: finalPlayerPos, facing: dir } : p,
     );
 
-    events.push({
-      type: 'block_push',
-      blockId: block.id,
-      fromCells: block.cells,
-      toCells: newCells,
-      dir,
-      ...(blockGlidedTiles.length > 0 ? { glidedTiles: blockGlidedTiles } : {}),
-    });
-    if (fallsIntoPit) {
+    if (collectEvents) {
       events.push({
-        type: 'block_drop',
+        type: 'block_push',
         blockId: block.id,
-        cells: newCells,
+        fromCells: block.cells,
+        toCells: newCells,
+        dir,
+        ...(blockGlidedTiles.length > 0 ? { glidedTiles: blockGlidedTiles } : {}),
+      });
+      if (fallsIntoPit) {
+        events.push({
+          type: 'block_drop',
+          blockId: block.id,
+          cells: newCells,
+        });
+      }
+      events.push({
+        type: 'player_move',
+        playerId: player.id,
+        from: player.pos,
+        to: finalPlayerPos,
+        dir,
+        ...(playerGlidedTiles.length > 0 ? { glidedTiles: playerGlidedTiles } : {}),
       });
     }
-    events.push({
-      type: 'player_move',
-      playerId: player.id,
-      from: player.pos,
-      to: finalPlayerPos,
-      dir,
-      ...(playerGlidedTiles.length > 0 ? { glidedTiles: playerGlidedTiles } : {}),
-    });
 
     let nextState: GameState = {
       ...state,
@@ -608,8 +639,12 @@ export function applyMove(
       moves: state.moves + 1,
     };
 
-    for (const hook of hooks) {
-      nextState = hook(nextState, events);
+    if (!collectEvents && hooks === DEFAULT_HOOKS) {
+      nextState = resolveExitAndWinFast(nextState);
+    } else {
+      for (const hook of hooks) {
+        nextState = hook(nextState, events);
+      }
     }
 
     return { state: nextState, moved: true, events };
@@ -638,14 +673,16 @@ export function applyMove(
     i === state.activePlayerIndex ? { ...p, pos: finalPos, facing: dir } : p,
   );
 
-  events.push({
-    type: 'player_move',
-    playerId: player.id,
-    from: player.pos,
-    to: finalPos,
-    dir,
-    ...(glidedTiles.length > 0 ? { passThrough: target, glidedTiles } : {}),
-  });
+  if (collectEvents) {
+    events.push({
+      type: 'player_move',
+      playerId: player.id,
+      from: player.pos,
+      to: finalPos,
+      dir,
+      ...(glidedTiles.length > 0 ? { passThrough: target, glidedTiles } : {}),
+    });
+  }
 
   let nextState: GameState = {
     ...state,
@@ -653,8 +690,12 @@ export function applyMove(
     moves: state.moves + 1,
   };
 
-  for (const hook of hooks) {
-    nextState = hook(nextState, events);
+  if (!collectEvents && hooks === DEFAULT_HOOKS) {
+    nextState = resolveExitAndWinFast(nextState);
+  } else {
+    for (const hook of hooks) {
+      nextState = hook(nextState, events);
+    }
   }
 
   return { state: nextState, moved: true, events };
