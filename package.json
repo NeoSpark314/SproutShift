@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "validate-levels": "tsx scripts/validate-levels.ts"
+    "validate-levels": "tsx scripts/validate-levels.ts",
+    "generate-levels": "tsx scripts/generate-levels.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
