@@ -3,13 +3,19 @@ import { GameSession } from '../engine/session.ts';
 import { Direction, LevelDef, MoveEvent, posEq } from '../engine/types.ts';
 import { attachKeyboardControls } from '../input/keyboard.ts';
 import { attachSwipeControls } from '../input/touch.ts';
-import { ALL_LEVELS, getWorldInfo } from '../levels/index.ts';
+import { getPackForLevel, getWorldInfo, WorldPack } from '../levels/index.ts';
 import { GameRenderer } from '../render/renderer.ts';
 import { PLAYER_PALETTES } from '../render/themes.ts';
-import { loadProgress, recordLevelClear, SaveData, saveProgress } from '../storage/progress.ts';
+import {
+  loadProgress,
+  recordLevelClear,
+  SaveData,
+  saveProgress,
+  setWorldResumeLevel,
+} from '../storage/progress.ts';
 
 export interface GameViewCallbacks {
-  onOpenMenu: (openLevels?: boolean) => void;
+  onOpenMenu: () => void;
 }
 
 export class GameView {
@@ -18,6 +24,7 @@ export class GameView {
   private saveData: SaveData;
   private audio: AudioSynth;
 
+  private currentPack!: WorldPack;
   private currentIndex = 0;
   private customLevel: LevelDef | null = null;
   private session!: GameSession;
@@ -90,7 +97,7 @@ export class GameView {
 
     q<HTMLButtonElement>('menuBtn').addEventListener('click', () => {
       this.clearAdvanceTimer();
-      this.callbacks.onOpenMenu(false);
+      this.callbacks.onOpenMenu();
     });
 
     this.soundBtn.addEventListener('click', () => {
@@ -163,7 +170,7 @@ export class GameView {
     const onKeyEsc = (e: KeyboardEvent): void => {
       if (e.code === 'Escape') {
         this.clearAdvanceTimer();
-        this.callbacks.onOpenMenu(false);
+        this.callbacks.onOpenMenu();
       }
     };
     window.addEventListener('keydown', onKeyEsc);
@@ -207,10 +214,10 @@ export class GameView {
     this.clearAdvanceTimer();
     this.customLevel = isCustom ? level : null;
     if (!isCustom) {
-      const idx = ALL_LEVELS.findIndex((l) => l.id === level.id);
-      if (idx >= 0) this.currentIndex = idx;
-      this.saveData.lastLevelId = level.id;
-      saveProgress(this.saveData);
+      this.currentPack = getPackForLevel(level);
+      const idx = this.currentPack.levels.findIndex((l) => l.id === level.id);
+      this.currentIndex = idx >= 0 ? idx : 0;
+      this.saveData = setWorldResumeLevel(this.saveData, this.currentPack.id, level.id);
     }
 
     this.session = new GameSession(level);
@@ -223,8 +230,8 @@ export class GameView {
   private stepLevel(delta: number): void {
     if (this.customLevel) return;
     const nextIdx = this.currentIndex + delta;
-    if (nextIdx < 0 || nextIdx >= ALL_LEVELS.length) return;
-    this.loadLevel(ALL_LEVELS[nextIdx], false);
+    if (nextIdx < 0 || nextIdx >= this.currentPack.levels.length) return;
+    this.loadLevel(this.currentPack.levels[nextIdx], false);
   }
 
   private handleMove(dir: Direction): void {
@@ -243,28 +250,30 @@ export class GameView {
   private onLevelCleared(moves: number): void {
     this.transitioning = true;
 
-    const curWorld = getWorldInfo(this.session.level.world);
-    const nextCandidate = !this.customLevel ? ALL_LEVELS[this.currentIndex + 1] : undefined;
-    const hasNext =
-      Boolean(nextCandidate) &&
-      getWorldInfo(nextCandidate!.world).category === curWorld.category;
+    const nextCandidate = !this.customLevel
+      ? this.currentPack.levels[this.currentIndex + 1]
+      : undefined;
+    const hasNext = Boolean(nextCandidate);
 
     if (!this.customLevel) {
       this.saveData = recordLevelClear(this.saveData, this.session.level.id, moves);
       if (hasNext && nextCandidate) {
-        this.saveData.lastLevelId = nextCandidate.id;
-        saveProgress(this.saveData);
+        this.saveData = setWorldResumeLevel(
+          this.saveData,
+          this.currentPack.id,
+          nextCandidate.id,
+        );
       }
     }
 
-    // Seamless auto-advance without any dialog!
+    // Seamless auto-advance within the active World, then return cleanly to Main Menu
     this.advanceTimer = window.setTimeout(() => {
       this.stageWrapEl.classList.add('stage-fade-out');
       this.advanceTimer = window.setTimeout(() => {
         if (hasNext && nextCandidate) {
           this.loadLevel(nextCandidate, false);
         } else {
-          this.callbacks.onOpenMenu(true);
+          this.callbacks.onOpenMenu();
         }
       }, 220);
     }, 520);
@@ -348,12 +357,8 @@ export class GameView {
     if (this.customLevel) {
       this.levelLabelEl.textContent = level.name;
     } else {
-      const worldLevels = ALL_LEVELS.filter((l) => l.world === level.world);
-      const posInWorld = worldLevels.findIndex((l) => l.id === level.id) + 1;
-      const worldInfo = getWorldInfo(level.world);
-      const prefix =
-        worldInfo.category === 'generated' ? `Lab ${level.world - 4}-${posInWorld}` : `${level.world}-${posInWorld}`;
-      this.levelLabelEl.textContent = `${prefix} · ${level.name}`;
+      const pos = this.currentIndex + 1;
+      this.levelLabelEl.textContent = `${pos}/${this.currentPack.levels.length} · ${level.name}`;
     }
 
     this.soundBtn.textContent = this.audio.isMuted ? '🔇' : '🔊';
