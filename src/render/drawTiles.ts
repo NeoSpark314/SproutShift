@@ -23,41 +23,41 @@ interface TrayStyle {
 
 const TRAY_STYLES: Readonly<Record<ThemeId, TrayStyle>> = {
   courtyard: {
-    outerTop: '#7b5230',
-    outerSide: '#4a2e18',
-    outerRim: '#2e1b0d',
-    bevelLight: 'rgba(255, 224, 172, 0.32)',
-    bracket: '#d4a348',
-    bracketHighlight: '#fae09b',
+    outerTop: '#d4a36a',
+    outerSide: '#a3713e',
+    outerRim: '#4a3525',
+    bevelLight: 'rgba(255, 248, 224, 0.52)',
+    bracket: '#f2c45a',
+    bracketHighlight: '#fff0b8',
   },
   cloister: {
-    outerTop: '#5c6b63',
-    outerSide: '#36423c',
-    outerRim: '#1f2824',
-    bevelLight: 'rgba(225, 245, 230, 0.28)',
-    bracket: '#c9a157',
-    bracketHighlight: '#f2d99d',
+    outerTop: '#c2b99b',
+    outerSide: '#8f866a',
+    outerRim: '#3e352b',
+    bevelLight: 'rgba(255, 252, 238, 0.48)',
+    bracket: '#e6bd63',
+    bracketHighlight: '#fff0bd',
   },
   foundry: {
-    outerTop: '#5c4132',
-    outerSide: '#36231a',
-    outerRim: '#1e120d',
-    bevelLight: 'rgba(255, 210, 158, 0.28)',
-    bracket: '#d99f44',
-    bracketHighlight: '#fce09d',
+    outerTop: '#c99763',
+    outerSide: '#946537',
+    outerRim: '#4a3222',
+    bevelLight: 'rgba(255, 244, 214, 0.5)',
+    bracket: '#f0bc52',
+    bracketHighlight: '#ffebb0',
   },
   terrace: {
-    outerTop: '#3e4263',
-    outerSide: '#23263d',
-    outerRim: '#121424',
-    bevelLight: 'rgba(216, 224, 255, 0.26)',
-    bracket: '#e0bc63',
-    bracketHighlight: '#fff0b8',
+    outerTop: '#767aa6',
+    outerSide: '#4d5078',
+    outerRim: '#2c2740',
+    bevelLight: 'rgba(240, 244, 255, 0.36)',
+    bracket: '#f5cc66',
+    bracketHighlight: '#fff4c4',
   },
 };
 
 /**
- * Draws the sculpted physical puzzle-box tray framing the playable grid on top of the workbench.
+ * Draws the hand-drawn wooden toy-box casing framing the playable grid on the sketchbook page.
  */
 export function drawDioramaTray(
   ctx: CanvasRenderingContext2D,
@@ -66,7 +66,7 @@ export function drawDioramaTray(
   textures: ProceduralTextures,
 ): void {
   const style = TRAY_STYLES[theme.id] ?? TRAY_STYLES.courtyard;
-  const rim = Math.max(7, Math.round(m.tileSize * 0.2));
+  const rim = Math.max(8, Math.round(m.tileSize * 0.22));
   const bx = m.offsetX - rim;
   const by = m.offsetY - m.depth - rim * 0.85;
   const bw = m.boardW + rim * 2;
@@ -75,47 +75,47 @@ export function drawDioramaTray(
 
   ctx.save();
 
-  // Deep multi-layered tabletop shadow
-  ctx.fillStyle = 'rgba(8, 10, 12, 0.42)';
-  roundedRectPath(ctx, bx - 4, by + 10, bw + 8, bh + lip + 8, 18);
+  // Soft warm paper contact shadow under the wooden toy box
+  ctx.fillStyle = theme.boardShadow;
+  roundedRectPath(ctx, bx - 3, by + 10, bw + 6, bh + lip + 6, 18);
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(8, 10, 12, 0.28)';
-  roundedRectPath(ctx, bx - 10, by + 16, bw + 20, bh + lip + 14, 22);
-  ctx.fill();
-
-  // Thick extruded front-bottom box lip
+  // Extruded front-bottom wooden box lip with crisp hand-inked outline
   ctx.fillStyle = style.outerSide;
-  roundedRectPath(ctx, bx, by + 4, bw, bh + lip, 15);
+  roundedRectPath(ctx, bx, by + 4, bw, bh + lip, 16);
   ctx.fill();
+  ctx.strokeStyle = style.outerRim;
+  ctx.lineWidth = 2.6;
+  roundedRectPath(ctx, bx, by + 4, bw, bh + lip, 16);
+  ctx.stroke();
 
-  // Top beveled box casing
+  // Top beveled wooden box rim
   ctx.fillStyle = style.outerTop;
-  roundedRectPath(ctx, bx, by, bw, bh, 14);
+  roundedRectPath(ctx, bx, by, bw, bh, 15);
   ctx.fill();
 
   if (textures.woodPattern) {
     ctx.save();
-    roundedRectPath(ctx, bx, by, bw, bh, 14);
+    roundedRectPath(ctx, bx, by, bw, bh, 15);
     ctx.clip();
     ctx.fillStyle = textures.woodPattern;
     ctx.fillRect(bx, by, bw, bh);
     ctx.restore();
   }
 
-  // Crisp outer rim stroke & warm sunlit upper bevel
-  ctx.strokeStyle = style.outerRim;
-  ctx.lineWidth = 2;
-  roundedRectPath(ctx, bx, by, bw, bh, 14);
-  ctx.stroke();
-
+  // Warm sunlit upper lip highlight + thick hand-drawn brown-ink outline
   ctx.strokeStyle = style.bevelLight;
-  ctx.lineWidth = 1.6;
-  roundedRectPath(ctx, bx + 2, by + 2, bw - 4, bh - 4, 12);
+  ctx.lineWidth = 2;
+  roundedRectPath(ctx, bx + 2.5, by + 2.5, bw - 5, bh - 5, 12.5);
   ctx.stroke();
 
-  // Four handcrafted brass corner pins on the box rim
-  const pinR = Math.max(2.6, rim * 0.27);
+  ctx.strokeStyle = style.outerRim;
+  ctx.lineWidth = 2.6;
+  roundedRectPath(ctx, bx, by, bw, bh, 15);
+  ctx.stroke();
+
+  // Four cute ink-outlined wooden/brass corner dowels
+  const pinR = Math.max(3, rim * 0.28);
   const corners = [
     [bx + rim * 0.62, by + rim * 0.62],
     [bx + bw - rim * 0.62, by + rim * 0.62],
@@ -123,19 +123,18 @@ export function drawDioramaTray(
     [bx + bw - rim * 0.62, by + bh - rim * 0.62],
   ];
   for (const [px, py] of corners) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.arc(px, py + 1.4, pinR, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.fillStyle = style.bracket;
     ctx.beginPath();
     ctx.arc(px, py, pinR, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.strokeStyle = style.outerRim;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
     ctx.fillStyle = style.bracketHighlight;
     ctx.beginPath();
-    ctx.arc(px - pinR * 0.28, py - pinR * 0.28, pinR * 0.36, 0, Math.PI * 2);
+    ctx.arc(px - pinR * 0.28, py - pinR * 0.28, pinR * 0.34, 0, Math.PI * 2);
     ctx.fill();
   }
 

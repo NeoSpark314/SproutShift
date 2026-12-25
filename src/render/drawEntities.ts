@@ -152,10 +152,6 @@ export function collectWallItems(
           if (!wallSouth) {
             ctx.fillStyle = theme.wallSide;
             ctx.fillRect(px, py + ts - depth, ts, depth);
-            if ((x + rowY) % 2 === 0) {
-              ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-              ctx.fillRect(px + ts * 0.48, py + ts - depth, 1.5, depth);
-            }
             ctx.fillStyle = theme.wallBorder;
             ctx.fillRect(px, py + ts - 2, ts, 2);
           }
@@ -170,12 +166,7 @@ export function collectWallItems(
             ctx.fillRect(px, topY, ts, capH);
           }
 
-          // Painterly stone brick seam
-          ctx.strokeStyle = 'rgba(18, 22, 20, 0.12)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px + 0.5, topY + 0.5, ts - 1, ts - 1);
-
-          const bevel = Math.max(2, ts * 0.075);
+          const bevel = Math.max(2, ts * 0.08);
           if (!wallNorth) {
             ctx.fillStyle = theme.wallHighlight;
             ctx.fillRect(px, topY, ts, bevel);
@@ -185,32 +176,48 @@ export function collectWallItems(
             ctx.fillRect(px, topY, bevel * 0.85, capH);
           }
           if (!wallSouth) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.fillStyle = 'rgba(74, 53, 37, 0.14)';
             ctx.fillRect(px, topY + ts - bevel, ts, bevel);
           }
           if (!wallEast) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+            ctx.fillStyle = 'rgba(74, 53, 37, 0.12)';
             ctx.fillRect(px + ts - bevel * 0.85, topY, bevel * 0.85, capH);
           }
 
-          // Storybook corner moss tufts (courtyard/cloister) or brass studs (foundry/terrace)
+          // Hand-drawn picture-book ink outline along exposed outer edges of wall clusters
+          ctx.strokeStyle = theme.ink;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          if (!wallNorth) {
+            ctx.moveTo(px, topY + 0.5);
+            ctx.lineTo(px + ts, topY + 0.5);
+          }
+          if (!wallSouth) {
+            ctx.moveTo(px, topY + ts - 0.5);
+            ctx.lineTo(px + ts, topY + ts - 0.5);
+          }
+          if (!wallWest) {
+            ctx.moveTo(px + 0.5, topY);
+            ctx.lineTo(px + 0.5, topY + capH);
+          }
+          if (!wallEast) {
+            ctx.moveTo(px + ts - 0.5, topY);
+            ctx.lineTo(px + ts - 0.5, topY + capH);
+          }
+          ctx.stroke();
+
+          // Cute simplified hand-drawn moss puffs (courtyard/cloister)
           const decorHash = (x * 37 + rowY * 73) % 11;
-          if ((theme.id === 'courtyard' || theme.id === 'cloister') && !wallSouth && decorHash < 3) {
-            ctx.fillStyle = theme.id === 'cloister' ? '#569c65' : '#68ad53';
-            const mx = px + ts * (0.24 + decorHash * 0.22);
-            const my = topY + ts - bevel * 0.5;
+          if ((theme.id === 'courtyard' || theme.id === 'cloister') && !wallSouth && decorHash < 2) {
+            const mx = px + ts * (0.28 + decorHash * 0.34);
+            const my = topY + ts - bevel * 0.55;
+            ctx.fillStyle = '#85c774';
             ctx.beginPath();
-            ctx.ellipse(mx, my, ts * 0.13, ts * 0.065, 0, 0, Math.PI * 2);
+            ctx.ellipse(mx, my, ts * 0.14, ts * 0.075, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = '#97d472';
-            ctx.beginPath();
-            ctx.ellipse(mx - ts * 0.03, my - ts * 0.02, ts * 0.06, ts * 0.03, 0, 0, Math.PI * 2);
-            ctx.fill();
-          } else if ((theme.id === 'foundry' || theme.id === 'terrace') && !wallSouth && !wallNorth && decorHash === 0) {
-            ctx.fillStyle = 'rgba(224, 188, 99, 0.45)';
-            ctx.beginPath();
-            ctx.arc(px + ts * 0.5, topY + ts * 0.5, Math.max(1.8, ts * 0.05), 0, Math.PI * 2);
-            ctx.fill();
+            ctx.strokeStyle = theme.ink;
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
           }
         }
       },
@@ -358,7 +365,8 @@ function drawBlockRowSlice(
 
     ctx.save();
     ctx.strokeStyle = palette.border;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     if (!has(c.x, c.y - 1)) {
       ctx.moveTo(x + l, y + t);
@@ -443,6 +451,9 @@ function drawTurnstileArm(
   ctx.fillStyle = theme.armSide;
   roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
   ctx.fill();
+  ctx.strokeStyle = theme.ink;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
   ctx.restore();
 
   ctx.save();
@@ -452,6 +463,9 @@ function drawTurnstileArm(
   ctx.fillStyle = theme.armTop;
   roundedRectPath(ctx, 0, -armThickness * 0.5, armLen, armThickness, armThickness * 0.42);
   ctx.fill();
+  ctx.strokeStyle = theme.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
   ctx.fillStyle = 'rgba(255, 245, 224, 0.2)';
   roundedRectPath(
@@ -540,6 +554,10 @@ function drawTurnstileHub(
     }
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = theme.ink;
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
 
     ctx.fillStyle = highlight;
     ctx.beginPath();
@@ -559,6 +577,9 @@ function drawTurnstileHub(
   ctx.beginPath();
   ctx.arc(cx, cy - lift * 1.15, hubR, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = theme.ink;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
 
   ctx.fillStyle = highlight;
   ctx.beginPath();
@@ -613,6 +634,9 @@ export function collectPlayerItems(
         ctx.beginPath();
         ctx.ellipse(cx, bodyY, rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
 
         ctx.fillStyle = 'rgba(255, 255, 245, 0.36)';
         ctx.beginPath();

@@ -146,18 +146,22 @@ export class GameRenderer {
       const dy = (this.cssHeight - drawH) * 0.5;
       ctx.drawImage(bgImg, dx, dy, drawW, drawH);
 
-      // Gentle storybook atmospheric vignette so the central puzzle box pops cleanly
+      // Whisper-soft paper framing (keeps light watercolor backdrops bright & airy!)
       const vig = ctx.createRadialGradient(
         this.cssWidth * 0.5,
         this.cssHeight * 0.48,
-        Math.min(this.cssWidth, this.cssHeight) * 0.25,
+        Math.min(this.cssWidth, this.cssHeight) * 0.34,
         this.cssWidth * 0.5,
         this.cssHeight * 0.5,
-        Math.max(this.cssWidth, this.cssHeight) * 0.78,
+        Math.max(this.cssWidth, this.cssHeight) * 0.82,
       );
-      vig.addColorStop(0, 'rgba(12, 10, 8, 0.08)');
-      vig.addColorStop(0.7, 'rgba(10, 12, 14, 0.22)');
-      vig.addColorStop(1, 'rgba(8, 10, 12, 0.48)');
+      if (theme.isDarkBackdrop) {
+        vig.addColorStop(0, 'rgba(18, 18, 34, 0.04)');
+        vig.addColorStop(1, 'rgba(14, 14, 28, 0.32)');
+      } else {
+        vig.addColorStop(0, 'rgba(255, 250, 238, 0)');
+        vig.addColorStop(1, 'rgba(120, 92, 62, 0.14)');
+      }
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
       return;

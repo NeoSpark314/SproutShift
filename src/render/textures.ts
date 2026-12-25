@@ -1,68 +1,81 @@
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export interface ProceduralTextures {
-  readonly stonePattern: CanvasPattern | null;
-  readonly woodPattern: CanvasPattern | null;
+  paperPattern: CanvasPattern | null;
+  woodPattern: CanvasPattern | null;
+  stonePattern: CanvasPattern | null;
 }
 
-let cachedTextures: ProceduralTextures | null = null;
+let cached: ProceduralTextures | null = null;
 
 /**
- * Generates deterministic, subtle tileable offscreen textures (stone grain + wood fiber)
- * for tactile tabletop surfaces without external image files.
+ * Generates tiny offscreen watercolor-paper tooth & colored-pencil hatch patterns
+ * so the 2.5D canvas board blends seamlessly onto the hand-drawn sketchbook pages.
  */
 export function getProceduralTextures(ctx: CanvasRenderingContext2D): ProceduralTextures {
-  if (cachedTextures) return cachedTextures;
+  if (cached) return cached;
 
-  // 1. Subtle stone speckle grain (64x64)
-  const stoneCanvas = document.createElement('canvas');
-  stoneCanvas.width = 64;
-  stoneCanvas.height = 64;
-  const sctx = stoneCanvas.getContext('2d');
-  if (sctx) {
-    const rand = mulberry32(1337);
-    for (let i = 0; i < 240; i++) {
-      const x = Math.floor(rand() * 64);
-      const y = Math.floor(rand() * 64);
-      const size = rand() > 0.78 ? 2 : 1;
-      const light = rand() > 0.5;
-      sctx.fillStyle = light ? 'rgba(255,255,255,0.065)' : 'rgba(0,0,0,0.065)';
-      sctx.fillRect(x, y, size, size);
+  // 1. Warm watercolor paper tooth (subtle organic fiber speckles & gentle paper grain)
+  const paperCanvas = document.createElement('canvas');
+  paperCanvas.width = 96;
+  paperCanvas.height = 96;
+  const pCtx = paperCanvas.getContext('2d');
+  if (pCtx) {
+    let seed = 4219;
+    const rand = (): number => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 320; i++) {
+      const x = rand() * 96;
+      const y = rand() * 96;
+      const r = 0.6 + rand() * 1.6;
+      const warm = rand() > 0.48;
+      pCtx.fillStyle = warm ? 'rgba(255, 250, 236, 0.08)' : 'rgba(94, 68, 42, 0.045)';
+      pCtx.beginPath();
+      pCtx.arc(x, y, r, 0, Math.PI * 2);
+      pCtx.fill();
+    }
+    // Delicate diagonal colored-pencil paper grain strokes
+    pCtx.strokeStyle = 'rgba(110, 82, 54, 0.032)';
+    pCtx.lineWidth = 1;
+    for (let i = 0; i < 24; i++) {
+      const x = rand() * 96;
+      const y = rand() * 96;
+      pCtx.beginPath();
+      pCtx.moveTo(x, y);
+      pCtx.lineTo(x + 6 + rand() * 10, y + (rand() - 0.5) * 4);
+      pCtx.stroke();
     }
   }
 
-  // 2. Warm wood fiber grain (64x64)
+  // 2. Soft colored-pencil / gouache wood grain streaks
   const woodCanvas = document.createElement('canvas');
   woodCanvas.width = 64;
   woodCanvas.height = 64;
-  const wctx = woodCanvas.getContext('2d');
-  if (wctx) {
-    const rand = mulberry32(9001);
-    for (let y = 0; y < 64; y += 3) {
-      wctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
-      wctx.fillRect(0, y, 64, 1);
+  const wCtx = woodCanvas.getContext('2d');
+  if (wCtx) {
+    wCtx.strokeStyle = 'rgba(74, 48, 26, 0.08)';
+    wCtx.lineWidth = 1.4;
+    for (let y = 4; y < 64; y += 8) {
+      wCtx.beginPath();
+      wCtx.moveTo(0, y);
+      wCtx.bezierCurveTo(20, y - 1.8, 44, y + 1.8, 64, y);
+      wCtx.stroke();
     }
-    for (let i = 0; i < 40; i++) {
-      const x = Math.floor(rand() * 64);
-      const y = Math.floor(rand() * 64);
-      const w = 6 + Math.floor(rand() * 14);
-      wctx.fillStyle = 'rgba(0,0,0,0.045)';
-      wctx.fillRect(x, y, w, 1);
+    wCtx.strokeStyle = 'rgba(255, 248, 228, 0.08)';
+    wCtx.lineWidth = 1;
+    for (let y = 8; y < 64; y += 16) {
+      wCtx.beginPath();
+      wCtx.moveTo(0, y);
+      wCtx.bezierCurveTo(24, y + 1.4, 42, y - 1.4, 64, y);
+      wCtx.stroke();
     }
   }
 
-  cachedTextures = {
-    stonePattern: ctx.createPattern(stoneCanvas, 'repeat'),
+  const paperPattern = ctx.createPattern(paperCanvas, 'repeat');
+  cached = {
+    paperPattern,
+    stonePattern: paperPattern,
     woodPattern: ctx.createPattern(woodCanvas, 'repeat'),
   };
-  return cachedTextures;
+  return cached;
 }

@@ -11,40 +11,36 @@ export interface MenuViewCallbacks {
   onOpenEditor: (initialLevel: LevelDef) => void;
 }
 
-const MASCOT_EMBLEM_SVG = `<svg viewBox="0 0 92 64" width="76" height="53" aria-hidden="true">
-  <ellipse cx="36" cy="54" rx="18" ry="5.5" fill="rgba(16,10,4,0.36)" />
-  <ellipse cx="62" cy="54" rx="14" ry="4.5" fill="rgba(16,10,4,0.32)" />
-  <!-- Lumi (golden sprout peeking on the right) -->
-  <g transform="translate(61 36)">
-    <ellipse cx="0" cy="4" rx="14.5" ry="13.5" fill="#b37a12" />
-    <ellipse cx="0" cy="1" rx="14.5" ry="13.5" fill="#f0b83a" />
-    <ellipse cx="-4.5" cy="-3.5" rx="5.2" ry="3.4" transform="rotate(-24 -4.5 -3.5)" fill="#ffe085" />
-    <ellipse cx="-5.5" cy="-13" rx="6.8" ry="3.3" transform="rotate(-32 -5.5 -13)" fill="#3ea88b" />
-    <ellipse cx="5.5" cy="-13" rx="6.8" ry="3.3" transform="rotate(32 5.5 -13)" fill="#3ea88b" />
-    <circle cx="-4.5" cy="1.5" r="2.2" fill="#1f1a18" />
-    <circle cx="4.5" cy="1.5" r="2.2" fill="#1f1a18" />
+const MASCOT_EMBLEM_SVG = `<svg viewBox="0 0 96 66" width="80" height="55" aria-hidden="true">
+  <ellipse cx="37" cy="56" rx="18" ry="5" fill="rgba(74,53,37,0.18)" />
+  <ellipse cx="64" cy="56" rx="14" ry="4" fill="rgba(74,53,37,0.16)" />
+  <!-- Lumi (hand-inked golden sprout) -->
+  <g transform="translate(63 37)">
+    <ellipse cx="-5.5" cy="-13" rx="6.8" ry="3.4" transform="rotate(-32 -5.5 -13)" fill="#55b89e" stroke="#4a3525" stroke-width="2" />
+    <ellipse cx="5.5" cy="-13" rx="6.8" ry="3.4" transform="rotate(32 5.5 -13)" fill="#55b89e" stroke="#4a3525" stroke-width="2" />
+    <ellipse cx="0" cy="1" rx="14.5" ry="13.5" fill="#f5c249" stroke="#4a3525" stroke-width="2.4" />
+    <ellipse cx="-4.5" cy="-3.5" rx="4.8" ry="3" transform="rotate(-24 -4.5 -3.5)" fill="#ffe79e" />
+    <circle cx="-4.5" cy="1.5" r="2.2" fill="#3a2518" />
+    <circle cx="4.5" cy="1.5" r="2.2" fill="#3a2518" />
     <circle cx="-5.2" cy="0.7" r="0.85" fill="#ffffff" />
     <circle cx="3.8" cy="0.7" r="0.85" fill="#ffffff" />
-    <ellipse cx="-8" cy="4.2" rx="2.3" ry="1.3" fill="rgba(255,112,96,0.35)" />
-    <ellipse cx="8" cy="4.2" rx="2.3" ry="1.3" fill="rgba(255,112,96,0.35)" />
-    <path d="M -2.2 5 Q 0 7.2 2.2 5" stroke="#1f1a18" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.75" />
+    <ellipse cx="-8" cy="4.2" rx="2.4" ry="1.4" fill="rgba(235,100,89,0.34)" />
+    <ellipse cx="8" cy="4.2" rx="2.4" ry="1.4" fill="rgba(235,100,89,0.34)" />
+    <path d="M -2.2 5 Q 0 7.2 2.2 5" stroke="#3a2518" stroke-width="1.6" stroke-linecap="round" fill="none" />
   </g>
-  <!-- Pip (rosy red hero sprout in front) -->
-  <g transform="translate(35 34)">
-    <ellipse cx="0" cy="4" rx="18.5" ry="16.5" fill="#a62c24" />
-    <ellipse cx="0" cy="1" rx="18.5" ry="16.5" fill="#e35349" />
-    <ellipse cx="-5.5" cy="-4.5" rx="6.5" ry="4.2" transform="rotate(-24 -5.5 -4.5)" fill="#ff8378" />
-    <ellipse cx="-7.5" cy="-16.5" rx="8.8" ry="4.2" transform="rotate(-34 -7.5 -16.5)" fill="#4fad52" />
-    <ellipse cx="7.5" cy="-16.5" rx="8.8" ry="4.2" transform="rotate(34 7.5 -16.5)" fill="#4fad52" />
-    <ellipse cx="-8" cy="-17.5" rx="4.2" ry="1.8" transform="rotate(-34 -8 -17.5)" fill="#8ce37d" />
-    <ellipse cx="8" cy="-17.5" rx="4.2" ry="1.8" transform="rotate(34 8 -17.5)" fill="#8ce37d" />
-    <circle cx="-6" cy="1.5" r="2.8" fill="#1f1a18" />
-    <circle cx="6" cy="1.5" r="2.8" fill="#1f1a18" />
+  <!-- Pip (hand-inked rosy red hero sprout) -->
+  <g transform="translate(36 35)">
+    <ellipse cx="-7.5" cy="-16.5" rx="8.8" ry="4.4" transform="rotate(-34 -7.5 -16.5)" fill="#68bd65" stroke="#4a3525" stroke-width="2.2" />
+    <ellipse cx="7.5" cy="-16.5" rx="8.8" ry="4.4" transform="rotate(34 7.5 -16.5)" fill="#68bd65" stroke="#4a3525" stroke-width="2.2" />
+    <ellipse cx="0" cy="1" rx="18.5" ry="16.5" fill="#eb6459" stroke="#4a3525" stroke-width="2.6" />
+    <ellipse cx="-5.5" cy="-4.5" rx="6" ry="3.8" transform="rotate(-24 -5.5 -4.5)" fill="#ff9e94" />
+    <circle cx="-6" cy="1.5" r="2.8" fill="#3a2518" />
+    <circle cx="6" cy="1.5" r="2.8" fill="#3a2518" />
     <circle cx="-7" cy="0.4" r="1.05" fill="#ffffff" />
     <circle cx="5" cy="0.4" r="1.05" fill="#ffffff" />
-    <ellipse cx="-10.5" cy="4.8" rx="3" ry="1.6" fill="rgba(255,148,136,0.4)" />
-    <ellipse cx="10.5" cy="4.8" rx="3" ry="1.6" fill="rgba(255,148,136,0.4)" />
-    <path d="M -2.8 5.8 Q 0 8.5 2.8 5.8" stroke="#1f1a18" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.75" />
+    <ellipse cx="-10.5" cy="4.8" rx="3.1" ry="1.7" fill="rgba(255,156,146,0.45)" />
+    <ellipse cx="10.5" cy="4.8" rx="3.1" ry="1.7" fill="rgba(255,156,146,0.45)" />
+    <path d="M -2.8 5.8 Q 0 8.5 2.8 5.8" stroke="#3a2518" stroke-width="1.9" stroke-linecap="round" fill="none" />
   </g>
 </svg>`;
 
@@ -222,8 +218,9 @@ export class MenuView {
 
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-          // Draw hand-painted biome workbench backdrop matching the currently centered box!
+          // Draw hand-drawn watercolor paper backdrop matching the centered box!
           const bgImg = assetCache.getBiomeBackdrop(activePack.themeId);
+          const isNight = activePack.themeId === 'terrace';
           if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
             const imgAspect = bgImg.naturalWidth / bgImg.naturalHeight;
             const viewAspect = w / h;
@@ -233,37 +230,40 @@ export class MenuView {
             else drawW = h * imgAspect;
             ctx.drawImage(bgImg, (w - drawW) * 0.5, (h - drawH) * 0.5, drawW, drawH);
 
-            // Warm storybook depth vignette
+            // Whisper-soft paper framing (keeps light cream sketchbook paper bright & sunny!)
             const vig = ctx.createRadialGradient(
               w * 0.5,
-              h * 0.45,
-              Math.min(w, h) * 0.16,
+              h * 0.48,
+              Math.min(w, h) * 0.28,
               w * 0.5,
               h * 0.5,
-              Math.max(w, h) * 0.78,
+              Math.max(w, h) * 0.84,
             );
-            vig.addColorStop(0, 'rgba(20, 14, 8, 0.14)');
-            vig.addColorStop(0.65, 'rgba(16, 12, 8, 0.38)');
-            vig.addColorStop(1, 'rgba(10, 8, 6, 0.64)');
+            if (isNight) {
+              vig.addColorStop(0, 'rgba(20, 20, 42, 0.04)');
+              vig.addColorStop(1, 'rgba(14, 14, 30, 0.3)');
+            } else {
+              vig.addColorStop(0, 'rgba(255, 250, 238, 0)');
+              vig.addColorStop(1, 'rgba(130, 102, 70, 0.14)');
+            }
             ctx.fillStyle = vig;
             ctx.fillRect(0, 0, w, h);
           } else {
-            const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
-            bg.addColorStop(0, '#3b2c1f');
-            bg.addColorStop(1, '#1a1410');
-            ctx.fillStyle = bg;
+            ctx.fillStyle = isNight ? '#3d4266' : '#f7efdc';
             ctx.fillRect(0, 0, w, h);
           }
 
-          // Warm softly drifting firefly / sunlit pollen motes
-          for (let i = 0; i < 16; i++) {
+          // Gentle hand-drawn floating sparkles / sunlit dust specks
+          for (let i = 0; i < 12; i++) {
             const seed = i * 73.13;
-            const mx = ((Math.sin(seed) * 0.5 + 0.5) * w + Math.sin(t * 0.4 + i) * 28 + w) % w;
-            const my = ((Math.cos(seed * 1.7) * 0.5 + 0.5) * h - (t * (5 + (i % 4) * 2)) % h + h * 10) % h;
-            const pulse = 0.3 + 0.6 * (Math.sin(t * 1.6 + i * 2.1) * 0.5 + 0.5);
-            ctx.fillStyle = `rgba(255, 232, 152, ${pulse * 0.45})`;
+            const mx = ((Math.sin(seed) * 0.5 + 0.5) * w + Math.sin(t * 0.4 + i) * 24 + w) % w;
+            const my = ((Math.cos(seed * 1.7) * 0.5 + 0.5) * h - (t * (4 + (i % 3) * 2)) % h + h * 10) % h;
+            const pulse = 0.25 + 0.55 * (Math.sin(t * 1.5 + i * 2.1) * 0.5 + 0.5);
+            ctx.fillStyle = isNight
+              ? `rgba(255, 234, 145, ${pulse * 0.6})`
+              : `rgba(230, 174, 72, ${pulse * 0.35})`;
             ctx.beginPath();
-            ctx.arc(mx, my, 1.8 + (i % 3) * 0.9, 0, Math.PI * 2);
+            ctx.arc(mx, my, 2 + (i % 2) * 1.1, 0, Math.PI * 2);
             ctx.fill();
           }
         }
