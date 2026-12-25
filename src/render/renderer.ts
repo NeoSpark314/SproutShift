@@ -1,11 +1,12 @@
+import { StarRating } from '../engine/scoring.ts';
 import { GameState, MoveEvent, Pos } from '../engine/types.ts';
 import {
   AnimationController,
   BoardMetrics,
   DepthRenderItem,
   EditorOverlay,
-  roundedRectPath,
 } from './animations.ts';
+import { assetCache } from './assets.ts';
 import {
   collectBlockItems,
   collectPlayerItems,
@@ -14,6 +15,8 @@ import {
   drawEntityShadows,
 } from './drawEntities.ts';
 import {
+  drawClearStarsBurst,
+  drawDioramaTray,
   drawDroppingBlocks,
   drawEditorOverlay,
   drawGroundLayer,
@@ -56,10 +59,16 @@ export class GameRenderer {
 
   setTheme(themeId: ThemeId): void {
     this.theme = WORLD_THEMES[themeId] ?? WORLD_THEMES.courtyard;
+    // Kick off lazy load for this biome's painted workbench backdrop
+    assetCache.getBiomeBackdrop(this.theme.id);
   }
 
   clearAnimations(): void {
     this.anims.clear();
+  }
+
+  triggerClearStars(stars: StarRating): void {
+    this.anims.triggerClearStars(stars, this.metrics);
   }
 
   resize(): void {
@@ -77,20 +86,25 @@ export class GameRenderer {
   }
 
   private computeMetrics(state: GameState): BoardMetrics {
-    const padX = Math.max(14, this.cssWidth * 0.045);
-    const padY = Math.max(66, this.cssHeight * 0.11);
+    const isPortrait = this.cssHeight > this.cssWidth;
+    const padX = isPortrait
+      ? Math.max(16, this.cssWidth * 0.045)
+      : Math.max(28, this.cssWidth * 0.065);
+    const padY = isPortrait
+      ? Math.max(76, this.cssHeight * 0.11)
+      : Math.max(72, this.cssHeight * 0.12);
     const availW = Math.max(64, this.cssWidth - padX * 2);
     const availH = Math.max(64, this.cssHeight - padY * 2);
 
     const tileSize = Math.floor(
-      Math.min(availW / state.width, availH / (state.height + 0.35), 78),
+      Math.min(availW / state.width, availH / (state.height + 0.55), 76),
     );
     const clampedTile = Math.max(20, tileSize);
     const boardW = clampedTile * state.width;
     const boardH = clampedTile * state.height;
     const depth = Math.max(4, Math.round(clampedTile * 0.19));
     const offsetX = Math.round((this.cssWidth - boardW) * 0.5);
-    const offsetY = Math.round((this.cssHeight - boardH) * 0.5 + depth * 0.35);
+    const offsetY = Math.round((this.cssHeight - boardH) * 0.5 + depth * 0.4);
 
     this.metrics = { tileSize: clampedTile, offsetX, offsetY, boardW, boardH, depth };
     return this.metrics;
@@ -115,18 +129,41 @@ export class GameRenderer {
     this.anims.triggerEvents(events, this.metrics, this.theme, prevState);
   }
 
-  render(state: GameState, overlay?: EditorOverlay): void {
-    const now = performance.now();
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
-    this.lastFrameTime = now;
-    this.anims.particles.update(dt);
+  private drawBackdrop(ctx: CanvasRenderingContext2D, theme: WorldTheme): void {
+    const bgImg = assetCache.getBiomeBackdrop(theme.id);
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      // Smooth aspect-fill cover crop centered on the viewport
+      const imgAspect = bgImg.naturalWidth / bgImg.naturalHeight;
+      const viewAspect = this.cssWidth / this.cssHeight;
+      let drawW = this.cssWidth;
+      let drawH = this.cssHeight;
+      if (viewAspect > imgAspect) {
+        drawH = this.cssWidth / imgAspect;
+      } else {
+        drawW = this.cssHeight * imgAspect;
+      }
+      const dx = (this.cssWidth - drawW) * 0.5;
+      const dy = (this.cssHeight - drawH) * 0.5;
+      ctx.drawImage(bgImg, dx, dy, drawW, drawH);
 
-    const ctx = this.ctx;
-    const m = this.computeMetrics(state);
-    const theme = this.theme;
-    const timeSec = now * 0.001;
+      // Gentle storybook atmospheric vignette so the central puzzle box pops cleanly
+      const vig = ctx.createRadialGradient(
+        this.cssWidth * 0.5,
+        this.cssHeight * 0.48,
+        Math.min(this.cssWidth, this.cssHeight) * 0.25,
+        this.cssWidth * 0.5,
+        this.cssHeight * 0.5,
+        Math.max(this.cssWidth, this.cssHeight) * 0.78,
+      );
+      vig.addColorStop(0, 'rgba(12, 10, 8, 0.08)');
+      vig.addColorStop(0.7, 'rgba(10, 12, 14, 0.22)');
+      vig.addColorStop(1, 'rgba(8, 10, 12, 0.48)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
+      return;
+    }
 
-    // 1. Background radial vignette
+    // Instant procedural fallback while WebP backdrop loads
     const grad = ctx.createRadialGradient(
       this.cssWidth * 0.5,
       this.cssHeight * 0.45,
@@ -139,20 +176,24 @@ export class GameRenderer {
     grad.addColorStop(1, theme.bgOuter);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
+  }
 
-    // 2. Tabletop board base shadow
-    ctx.save();
-    ctx.fillStyle = theme.boardShadow;
-    roundedRectPath(
-      ctx,
-      m.offsetX - 6,
-      m.offsetY - m.depth * 0.55,
-      m.boardW + 12,
-      m.boardH + m.depth * 0.55 + 14,
-      14,
-    );
-    ctx.fill();
-    ctx.restore();
+  render(state: GameState, overlay?: EditorOverlay): void {
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+    this.lastFrameTime = now;
+    this.anims.particles.update(dt);
+
+    const ctx = this.ctx;
+    const m = this.computeMetrics(state);
+    const theme = this.theme;
+    const timeSec = now * 0.001;
+
+    // 1. Hand-painted storybook biome tabletop backdrop
+    this.drawBackdrop(ctx, theme);
+
+    // 2. Sculpted wooden / stone diorama box casing framing the puzzle grid
+    drawDioramaTray(ctx, m, theme, this.textures);
 
     // 3. Flat ground layer, sweep rings, and dropping block sink animations
     drawGroundLayer(ctx, state, m, theme, this.textures, timeSec);
@@ -177,8 +218,14 @@ export class GameRenderer {
       item.draw();
     }
 
-    // 6. Particles & optional Editor overlay
+    // 6. Particles & non-blocking 1-3 star clear celebration burst
     this.anims.particles.render(ctx);
+    if (this.anims.clearStars) {
+      const alive = drawClearStarsBurst(ctx, this.anims.clearStars, m, now);
+      if (!alive) this.anims.clearStars = null;
+    }
+
+    // 7. Optional Editor overlay
     if (overlay) {
       drawEditorOverlay(ctx, state, m, overlay);
     }

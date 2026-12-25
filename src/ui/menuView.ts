@@ -1,49 +1,52 @@
 import { AudioSynth } from '../audio/synth.ts';
+import { computeStars, summarizeWorldStars } from '../engine/scoring.ts';
 import { LevelDef } from '../engine/types.ts';
 import { ALL_LEVELS, WORLD_PACKS, WorldPack, WorldPackId } from '../levels/index.ts';
+import { assetCache, WORLD_BOX_ASSETS } from '../render/assets.ts';
 import { loadProgress, resetAllProgress, SaveData, saveProgress } from '../storage/progress.ts';
+import { ICONS, starRowHtml, starSvg } from './icons.ts';
 
 export interface MenuViewCallbacks {
   onPlayLevel: (level: LevelDef) => void;
   onOpenEditor: (initialLevel: LevelDef) => void;
 }
 
-function packCrestSvg(packId: WorldPackId, accent: string): string {
-  switch (packId) {
-    case 'gears':
-      return `<svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
-        <g transform="translate(20 20)">
-          <path d="M-3-14h6l1 4 4 1.6 3.5-2.1 4.2 4.2-2.1 3.5 1.6 4 4 1v6l-4 1-1.6 4 2.1 3.5-4.2 4.2-3.5-2.1-4 1.6-1 4h-6l-1-4-4-1.6-3.5 2.1-4.2-4.2 2.1-3.5-1.6-4-4-1v-6l4-1 1.6-4-2.1-3.5 4.2-4.2 3.5 2.1 4-1.6z" fill="${accent}" opacity="0.92"/>
-          <circle r="5.5" fill="#172322"/>
-          <circle r="2.2" fill="${accent}" opacity="0.85"/>
-        </g>
-      </svg>`;
-    case 'oneway':
-      return `<svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
-        <rect x="4" y="4" width="32" height="32" rx="9" fill="rgba(0,0,0,0.22)" />
-        <path d="M12 12l8 8-8 8M21 12l8 8-8 8" fill="none" stroke="${accent}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>`;
-    case 'vault':
-      return `<svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
-        <ellipse cx="14" cy="24" rx="8.5" ry="7.8" fill="#e35349"/>
-        <ellipse cx="11.5" cy="14" rx="4.2" ry="2.1" transform="rotate(-30 11.5 14)" fill="#5cc760"/>
-        <ellipse cx="16.5" cy="14" rx="4.2" ry="2.1" transform="rotate(30 16.5 14)" fill="#5cc760"/>
-        <circle cx="11.5" cy="23.5" r="1.4" fill="#1b1514"/>
-        <circle cx="16.5" cy="23.5" r="1.4" fill="#1b1514"/>
-        <ellipse cx="26.5" cy="24" rx="8.5" ry="7.8" fill="#f0b83a"/>
-        <ellipse cx="24" cy="14" rx="4.2" ry="2.1" transform="rotate(-30 24 14)" fill="#47bd9e"/>
-        <ellipse cx="29" cy="14" rx="4.2" ry="2.1" transform="rotate(30 29 14)" fill="#47bd9e"/>
-        <circle cx="24" cy="23.5" r="1.4" fill="#1b1514"/>
-        <circle cx="29" cy="23.5" r="1.4" fill="#1b1514"/>
-      </svg>`;
-    case 'legacy':
-      return `<svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
-        <rect x="6" y="10" width="28" height="24" rx="6" fill="#8f5422"/>
-        <rect x="6" y="6" width="28" height="22" rx="6" fill="${accent}"/>
-        <rect x="11" y="11" width="18" height="12" rx="3" fill="none" stroke="rgba(255,244,214,0.45)" stroke-width="2"/>
-      </svg>`;
-  }
-}
+const MASCOT_EMBLEM_SVG = `<svg viewBox="0 0 92 64" width="76" height="53" aria-hidden="true">
+  <ellipse cx="36" cy="54" rx="18" ry="5.5" fill="rgba(16,10,4,0.36)" />
+  <ellipse cx="62" cy="54" rx="14" ry="4.5" fill="rgba(16,10,4,0.32)" />
+  <!-- Lumi (golden sprout peeking on the right) -->
+  <g transform="translate(61 36)">
+    <ellipse cx="0" cy="4" rx="14.5" ry="13.5" fill="#b37a12" />
+    <ellipse cx="0" cy="1" rx="14.5" ry="13.5" fill="#f0b83a" />
+    <ellipse cx="-4.5" cy="-3.5" rx="5.2" ry="3.4" transform="rotate(-24 -4.5 -3.5)" fill="#ffe085" />
+    <ellipse cx="-5.5" cy="-13" rx="6.8" ry="3.3" transform="rotate(-32 -5.5 -13)" fill="#3ea88b" />
+    <ellipse cx="5.5" cy="-13" rx="6.8" ry="3.3" transform="rotate(32 5.5 -13)" fill="#3ea88b" />
+    <circle cx="-4.5" cy="1.5" r="2.2" fill="#1f1a18" />
+    <circle cx="4.5" cy="1.5" r="2.2" fill="#1f1a18" />
+    <circle cx="-5.2" cy="0.7" r="0.85" fill="#ffffff" />
+    <circle cx="3.8" cy="0.7" r="0.85" fill="#ffffff" />
+    <ellipse cx="-8" cy="4.2" rx="2.3" ry="1.3" fill="rgba(255,112,96,0.35)" />
+    <ellipse cx="8" cy="4.2" rx="2.3" ry="1.3" fill="rgba(255,112,96,0.35)" />
+    <path d="M -2.2 5 Q 0 7.2 2.2 5" stroke="#1f1a18" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.75" />
+  </g>
+  <!-- Pip (rosy red hero sprout in front) -->
+  <g transform="translate(35 34)">
+    <ellipse cx="0" cy="4" rx="18.5" ry="16.5" fill="#a62c24" />
+    <ellipse cx="0" cy="1" rx="18.5" ry="16.5" fill="#e35349" />
+    <ellipse cx="-5.5" cy="-4.5" rx="6.5" ry="4.2" transform="rotate(-24 -5.5 -4.5)" fill="#ff8378" />
+    <ellipse cx="-7.5" cy="-16.5" rx="8.8" ry="4.2" transform="rotate(-34 -7.5 -16.5)" fill="#4fad52" />
+    <ellipse cx="7.5" cy="-16.5" rx="8.8" ry="4.2" transform="rotate(34 7.5 -16.5)" fill="#4fad52" />
+    <ellipse cx="-8" cy="-17.5" rx="4.2" ry="1.8" transform="rotate(-34 -8 -17.5)" fill="#8ce37d" />
+    <ellipse cx="8" cy="-17.5" rx="4.2" ry="1.8" transform="rotate(34 8 -17.5)" fill="#8ce37d" />
+    <circle cx="-6" cy="1.5" r="2.8" fill="#1f1a18" />
+    <circle cx="6" cy="1.5" r="2.8" fill="#1f1a18" />
+    <circle cx="-7" cy="0.4" r="1.05" fill="#ffffff" />
+    <circle cx="5" cy="0.4" r="1.05" fill="#ffffff" />
+    <ellipse cx="-10.5" cy="4.8" rx="3" ry="1.6" fill="rgba(255,148,136,0.4)" />
+    <ellipse cx="10.5" cy="4.8" rx="3" ry="1.6" fill="rgba(255,148,136,0.4)" />
+    <path d="M -2.8 5.8 Q 0 8.5 2.8 5.8" stroke="#1f1a18" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.75" />
+  </g>
+</svg>`;
 
 export class MenuView {
   private root: HTMLElement;
@@ -51,26 +54,81 @@ export class MenuView {
   private saveData: SaveData;
   private audio: AudioSynth;
 
+  private activePackIdx = 0;
   private openPickerPackId: WorldPackId | null = null;
   private confirmReset = false;
   private confirmTimer: number | null = null;
 
   private bgCanvas: HTMLCanvasElement | null = null;
   private rafId: number | null = null;
-  private onResizeBound: () => void;
+  private cleanups: Array<() => void> = [];
 
-  constructor(root: HTMLElement, audio: AudioSynth, callbacks: MenuViewCallbacks) {
+  constructor(
+    root: HTMLElement,
+    audio: AudioSynth,
+    callbacks: MenuViewCallbacks,
+    initialPackId?: string,
+  ) {
     this.root = root;
     this.audio = audio;
     this.callbacks = callbacks;
     this.saveData = loadProgress();
     this.audio.setMuted(this.saveData.muted);
-    this.onResizeBound = () => this.resizeBgCanvas();
+
+    if (initialPackId) {
+      const idx = WORLD_PACKS.findIndex((p) => p.id === initialPackId);
+      if (idx >= 0) this.activePackIdx = idx;
+    }
 
     this.mountShell();
     this.renderContent();
     this.startBackdropLoop();
-    window.addEventListener('resize', this.onResizeBound);
+    this.attachGlobalHandlers();
+  }
+
+  private attachGlobalHandlers(): void {
+    const onResize = (): void => this.resizeBgCanvas();
+    window.addEventListener('resize', onResize);
+    this.cleanups.push(() => window.removeEventListener('resize', onResize));
+
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (this.openPickerPackId) {
+        if (e.code === 'Escape') {
+          this.openPickerPackId = null;
+          this.renderContent();
+        }
+        return;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        this.shiftBox(1);
+      } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        this.shiftBox(-1);
+      } else if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        const pack = WORLD_PACKS[this.activePackIdx];
+        if (pack) {
+          this.clearConfirmTimer();
+          this.audio.playSwitch();
+          this.callbacks.onPlayLevel(this.getResumeForPack(pack).level);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    this.cleanups.push(() => window.removeEventListener('keydown', onKeyDown));
+  }
+
+  private shiftBox(delta: number): void {
+    const n = WORLD_PACKS.length;
+    this.activePackIdx = (this.activePackIdx + delta + n) % n;
+    this.audio.playSwitch();
+    this.renderContent();
+  }
+
+  private selectBox(idx: number): void {
+    if (idx === this.activePackIdx) return;
+    this.activePackIdx = idx;
+    this.audio.playSwitch();
+    this.renderContent();
   }
 
   private clearConfirmTimer(): void {
@@ -148,7 +206,7 @@ export class MenuView {
   }
 
   /**
-   * Subtle animated 2.5D tabletop atmosphere behind the title screen.
+   * Renders the active world's painted storybook workbench backdrop + warm drifting fireflies.
    */
   private startBackdropLoop(): void {
     const draw = (now: number): void => {
@@ -160,73 +218,52 @@ export class MenuView {
           const w = canvas.width / dpr;
           const h = canvas.height / dpr;
           const t = now * 0.001;
+          const activePack = WORLD_PACKS[this.activePackIdx] ?? WORLD_PACKS[0];
 
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-          // Rich warm forest-slate atmospheric gradient
-          const bg = ctx.createRadialGradient(w * 0.5, h * 0.3, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-          bg.addColorStop(0, '#2a3a32');
-          bg.addColorStop(0.55, '#1d2722');
-          bg.addColorStop(1, '#121815');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, w, h);
+          // Draw hand-painted biome workbench backdrop matching the currently centered box!
+          const bgImg = assetCache.getBiomeBackdrop(activePack.themeId);
+          if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+            const imgAspect = bgImg.naturalWidth / bgImg.naturalHeight;
+            const viewAspect = w / h;
+            let drawW = w;
+            let drawH = h;
+            if (viewAspect > imgAspect) drawH = w / imgAspect;
+            else drawW = h * imgAspect;
+            ctx.drawImage(bgImg, (w - drawW) * 0.5, (h - drawH) * 0.5, drawW, drawH);
 
-          // Soft isometric-feel drifting tabletop grid lines
-          const step = 54;
-          const driftX = (t * 6) % step;
-          const driftY = (t * 3.5) % step;
-          ctx.strokeStyle = 'rgba(235, 227, 210, 0.032)';
-          ctx.lineWidth = 1;
-          for (let x = -step + driftX; x < w + step; x += step) {
-            ctx.beginPath();
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x, h);
-            ctx.stroke();
+            // Warm storybook depth vignette
+            const vig = ctx.createRadialGradient(
+              w * 0.5,
+              h * 0.45,
+              Math.min(w, h) * 0.16,
+              w * 0.5,
+              h * 0.5,
+              Math.max(w, h) * 0.78,
+            );
+            vig.addColorStop(0, 'rgba(20, 14, 8, 0.14)');
+            vig.addColorStop(0.65, 'rgba(16, 12, 8, 0.38)');
+            vig.addColorStop(1, 'rgba(10, 8, 6, 0.64)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, w, h);
+          } else {
+            const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+            bg.addColorStop(0, '#3b2c1f');
+            bg.addColorStop(1, '#1a1410');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, w, h);
           }
-          for (let y = -step + driftY; y < h + step; y += step) {
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(w, y);
-            ctx.stroke();
-          }
 
-          // Two faint slowly turning clockwork gear silhouettes in corners
-          const drawFaintGear = (gx: number, gy: number, r: number, rot: number, color: string): void => {
-            ctx.save();
-            ctx.translate(gx, gy);
-            ctx.rotate(rot);
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 2;
-            const teeth = 10;
-            ctx.beginPath();
-            for (let i = 0; i < teeth * 2; i++) {
-              const rad = i % 2 === 0 ? r : r * 0.84;
-              const a = (i * Math.PI) / teeth;
-              const px = Math.cos(a) * rad;
-              const py = Math.sin(a) * rad;
-              if (i === 0) ctx.moveTo(px, py);
-              else ctx.lineTo(px, py);
-            }
-            ctx.closePath();
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          };
-
-          drawFaintGear(w * 0.12, h * 0.22, 68, t * 0.08, 'rgba(45, 183, 199, 0.075)');
-          drawFaintGear(w * 0.88, h * 0.78, 86, -t * 0.06, 'rgba(224, 173, 72, 0.065)');
-
-          // Warm softly drifting firefly/pollen motes
-          for (let i = 0; i < 14; i++) {
+          // Warm softly drifting firefly / sunlit pollen motes
+          for (let i = 0; i < 16; i++) {
             const seed = i * 73.13;
-            const mx = ((Math.sin(seed) * 0.5 + 0.5) * w + Math.sin(t * 0.35 + i) * 28 + w) % w;
-            const my = ((Math.cos(seed * 1.7) * 0.5 + 0.5) * h - t * (5 + (i % 4) * 2) % h + h * 10) % h;
-            const pulse = 0.25 + 0.55 * (Math.sin(t * 1.4 + i * 2.1) * 0.5 + 0.5);
-            ctx.fillStyle = i % 3 === 0 ? `rgba(130, 238, 247, ${pulse * 0.28})` : `rgba(242, 204, 114, ${pulse * 0.3})`;
+            const mx = ((Math.sin(seed) * 0.5 + 0.5) * w + Math.sin(t * 0.4 + i) * 28 + w) % w;
+            const my = ((Math.cos(seed * 1.7) * 0.5 + 0.5) * h - (t * (5 + (i % 4) * 2)) % h + h * 10) % h;
+            const pulse = 0.3 + 0.6 * (Math.sin(t * 1.6 + i * 2.1) * 0.5 + 0.5);
+            ctx.fillStyle = `rgba(255, 232, 152, ${pulse * 0.45})`;
             ctx.beginPath();
-            ctx.arc(mx, my, 1.8 + (i % 3) * 0.8, 0, Math.PI * 2);
+            ctx.arc(mx, my, 1.8 + (i % 3) * 0.9, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -236,52 +273,92 @@ export class MenuView {
     this.rafId = window.requestAnimationFrame(draw);
   }
 
+  private buildWorldBoxHtml(pack: WorldPack, idx: number, position: 'prev' | 'active' | 'next'): string {
+    const summary = summarizeWorldStars(pack.levels, this.saveData.levels);
+    const resume = this.getResumeForPack(pack);
+    const artUrl = WORLD_BOX_ASSETS[pack.id] ?? '';
+
+    const ctaText =
+      summary.cleared === summary.total && summary.total > 0
+        ? 'Replay Box'
+        : resume.isResume
+          ? `Continue · ${resume.index + 1}`
+          : 'Play';
+
+    return `
+      <article
+        class="puzzle-box puzzle-box-${position}"
+        style="--world-accent:${pack.accent}"
+        data-box-index="${idx}"
+        data-box-pos="${position}"
+      >
+        <div class="box-lid-frame">
+          <img
+            class="box-art"
+            src="${artUrl}"
+            alt="${pack.name}"
+            draggable="false"
+            loading="eager"
+          />
+          <div class="box-art-vignette"></div>
+          <div class="box-star-ribbon">
+            ${starSvg(true, 17)}
+            <span>${summary.earnedStars} / ${summary.maxStars}</span>
+          </div>
+          <div class="box-stage-count">${summary.cleared}/${summary.total}</div>
+        </div>
+
+        <div class="box-plaque">
+          <div class="box-heading">
+            <h2 class="box-title">${pack.name}</h2>
+            <div class="box-tagline">${pack.tagline}</div>
+          </div>
+
+          <div class="box-actions">
+            <button class="play-wood-btn" data-play-pack="${pack.id}">
+              ${ICONS.play}
+              <span>${ctaText}</span>
+            </button>
+            <button
+              class="stages-wood-btn"
+              data-pick-pack="${pack.id}"
+              title="Choose Stage"
+              aria-label="Choose Stage in ${pack.name}"
+            >
+              ${ICONS.grid}
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
   private renderContent(): void {
     const layer = this.root.querySelector<HTMLElement>('[data-ref="menuLayer"]');
     if (!layer) return;
 
     const hasProgress = this.hasAnyProgress();
-    const totalCleared = ALL_LEVELS.filter((l) => this.saveData.levels[l.id]?.completed).length;
-    const totalStars = ALL_LEVELS.filter((l) => {
-      const p = this.saveData.levels[l.id];
-      return p?.completed && l.par !== undefined && p.bestMoves <= l.par;
-    }).length;
+    const totalSummary = summarizeWorldStars(ALL_LEVELS, this.saveData.levels);
 
-    const worldCardsHtml = WORLD_PACKS.map((pack) => {
-      const cleared = pack.levels.filter((l) => this.saveData.levels[l.id]?.completed).length;
-      const stars = pack.levels.filter((l) => {
-        const p = this.saveData.levels[l.id];
-        return p?.completed && l.par !== undefined && p.bestMoves <= l.par;
-      }).length;
-      const total = pack.levels.length;
-      const pct = total > 0 ? Math.round((cleared / total) * 100) : 0;
-      const resume = this.getResumeForPack(pack);
-      const ctaText =
-        cleared === total && total > 0
-          ? 'Completed · Replay'
-          : resume.isResume
-            ? `Continue · ${resume.index + 1}. ${resume.level.name}`
-            : `Play · 1. ${resume.level.name}`;
+    const n = WORLD_PACKS.length;
+    const prevIdx = (this.activePackIdx - 1 + n) % n;
+    const nextIdx = (this.activePackIdx + 1) % n;
 
-      return `
-        <div class="world-card" style="--world-accent:${pack.accent}" data-play-pack="${pack.id}" role="button" tabindex="0">
-          <div class="world-card-top">
-            <div class="world-crest">${packCrestSvg(pack.id, pack.accent)}</div>
-            <button class="world-grid-btn" data-pick-pack="${pack.id}" title="Choose Level" aria-label="Choose Level in ${pack.name}">⊞</button>
-          </div>
-          <div class="world-card-body">
-            <h2 class="world-card-title">${pack.name}</h2>
-            <div class="world-card-tagline">${pack.tagline}</div>
-          </div>
-          <div class="world-card-footer">
-            <div class="world-progress-row">
-              <span class="world-cta">${ctaText}</span>
-              <span class="world-stats">${cleared}/${total}${stars > 0 ? ` · ★${stars}` : ''}</span>
-            </div>
-            <div class="world-bar"><div class="world-bar-fill" style="width:${pct}%"></div></div>
-          </div>
-        </div>
-      `;
+    const carouselBoxesHtml = [
+      this.buildWorldBoxHtml(WORLD_PACKS[prevIdx], prevIdx, 'prev'),
+      this.buildWorldBoxHtml(WORLD_PACKS[this.activePackIdx], this.activePackIdx, 'active'),
+      this.buildWorldBoxHtml(WORLD_PACKS[nextIdx], nextIdx, 'next'),
+    ].join('');
+
+    const dotsHtml = WORLD_PACKS.map((p, idx) => {
+      const isCurrent = idx === this.activePackIdx;
+      return `<button
+        class="carousel-pip ${isCurrent ? 'active' : ''}"
+        style="--pip-accent:${p.accent}"
+        data-dot-index="${idx}"
+        aria-label="${p.name}"
+        title="${p.name}"
+      ></button>`;
     }).join('');
 
     const pickerPack = this.openPickerPackId
@@ -292,59 +369,59 @@ export class MenuView {
 
     layer.innerHTML = `
       <header class="menu-corner-bar">
-        <div class="menu-progress-pill" ${totalCleared === 0 ? 'hidden' : ''}>
-          ${totalCleared}/${ALL_LEVELS.length}${totalStars > 0 ? ` · ★ ${totalStars}` : ''}
+        <div class="star-medallion" title="Total Stars Earned">
+          ${starSvg(true, 18)}
+          <span>${totalSummary.earnedStars} / ${totalSummary.maxStars}</span>
         </div>
+
         <div class="menu-corner-actions">
           ${
             hasProgress
-              ? `<button class="hud-btn ${this.confirmReset ? 'hud-btn-danger-wide' : ''}" data-action="reset" title="Reset All Progress" aria-label="Reset All Progress">
-                  ${this.confirmReset ? 'Reset all?' : '↺'}
+              ? `<button class="wood-btn ${this.confirmReset ? 'wood-btn-danger-wide' : 'wood-btn-round'}" data-action="reset" title="Reset All Progress" aria-label="Reset All Progress">
+                  ${this.confirmReset ? 'Reset all?' : ICONS.reset}
                 </button>`
               : ''
           }
-          <button class="hud-btn" data-action="editor" title="Level Editor" aria-label="Level Editor">✎</button>
-          <button class="hud-btn" data-action="sound" title="Toggle Sound" aria-label="Toggle Sound">
-            ${this.audio.isMuted ? '🔇' : '🔊'}
+          <button class="wood-btn wood-btn-round" data-action="editor" title="Level Editor" aria-label="Level Editor">${ICONS.editor}</button>
+          <button class="wood-btn wood-btn-round" data-action="sound" title="Toggle Sound" aria-label="Toggle Sound">
+            ${this.audio.isMuted ? ICONS.soundOff : ICONS.soundOn}
           </button>
         </div>
       </header>
 
       <main class="menu-stage">
         <div class="menu-hero">
-          <div class="menu-emblem" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="58" height="58">
-              <ellipse cx="32" cy="54" rx="18" ry="6" fill="rgba(0,0,0,0.32)" />
-              <ellipse cx="32" cy="37" rx="19" ry="17" fill="#a62c24" />
-              <ellipse cx="32" cy="34" rx="19" ry="17" fill="#e35349" />
-              <ellipse cx="26" cy="28" rx="6.5" ry="4.5" transform="rotate(-24 26 28)" fill="#ff7b70" />
-              <ellipse cx="24" cy="15" rx="9" ry="4.5" transform="rotate(-34 24 15)" fill="#4fad52" />
-              <ellipse cx="40" cy="15" rx="9" ry="4.5" transform="rotate(34 40 15)" fill="#4fad52" />
-              <ellipse cx="23" cy="14" rx="4.5" ry="2" transform="rotate(-34 23 14)" fill="#7ed975" />
-              <ellipse cx="41" cy="14" rx="4.5" ry="2" transform="rotate(34 41 14)" fill="#7ed975" />
-              <circle cx="25.5" cy="34" r="2.8" fill="#1f1a18" />
-              <circle cx="38.5" cy="34" r="2.8" fill="#1f1a18" />
-              <circle cx="24.6" cy="33" r="1" fill="#ffffff" />
-              <circle cx="37.6" cy="33" r="1" fill="#ffffff" />
-              <path d="M 29.2 38.5 Q 32 41.2 34.8 38.5" stroke="#1f1a18" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.7" />
-            </svg>
-          </div>
+          <div class="menu-emblem">${MASCOT_EMBLEM_SVG}</div>
           <h1 class="menu-title">Sprout Shift</h1>
         </div>
 
-        <section class="world-deck" aria-label="Worlds">
-          ${worldCardsHtml}
+        <section class="box-carousel" data-ref="carousel" aria-label="Puzzle Boxes">
+          <button class="carousel-arrow carousel-arrow-left" data-nav="-1" aria-label="Previous World">
+            ${ICONS.chevronLeft}
+          </button>
+
+          <div class="box-track" data-ref="boxTrack">
+            ${carouselBoxesHtml}
+          </div>
+
+          <button class="carousel-arrow carousel-arrow-right" data-nav="1" aria-label="Next World">
+            ${ICONS.chevronRight}
+          </button>
         </section>
+
+        <nav class="carousel-pips" aria-label="World Pagination">
+          ${dotsHtml}
+        </nav>
       </main>
 
       ${pickerHtml}
     `;
 
-    // Wire top-right utility buttons
+    // Wire corner actions
     layer.querySelector('[data-action="editor"]')?.addEventListener('click', () => {
       this.clearConfirmTimer();
-      const fallback = this.getResumeForPack(WORLD_PACKS[0]).level;
-      this.callbacks.onOpenEditor(fallback);
+      const activePack = WORLD_PACKS[this.activePackIdx] ?? WORLD_PACKS[0];
+      this.callbacks.onOpenEditor(this.getResumeForPack(activePack).level);
     });
 
     layer.querySelector('[data-action="sound"]')?.addEventListener('click', () => {
@@ -359,27 +436,49 @@ export class MenuView {
       this.handleResetClick();
     });
 
-    // Wire World Cards (direct continue!) & per-world level picker icon
-    layer.querySelectorAll<HTMLElement>('[data-play-pack]').forEach((card) => {
-      const packId = card.dataset.playPack as WorldPackId;
-      const pack = WORLD_PACKS.find((p) => p.id === packId);
-      if (!pack) return;
+    // Wire carousel arrows & pips
+    layer.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.clearConfirmTimer();
+        this.shiftBox(Number(btn.dataset.nav));
+      });
+    });
 
-      const launch = (): void => {
+    layer.querySelectorAll<HTMLButtonElement>('[data-dot-index]').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        this.clearConfirmTimer();
+        this.selectBox(Number(dot.dataset.dotIndex));
+      });
+    });
+
+    // Wire clicking peek boxes to center them, or clicking active box cover to play
+    layer.querySelectorAll<HTMLElement>('[data-box-index]').forEach((box) => {
+      const pos = box.dataset.boxPos;
+      const idx = Number(box.dataset.boxIndex);
+      box.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        this.clearConfirmTimer();
+        if (pos === 'prev' || pos === 'next') {
+          this.selectBox(idx);
+        } else {
+          const pack = WORLD_PACKS[idx];
+          if (pack) {
+            this.audio.playSwitch();
+            this.callbacks.onPlayLevel(this.getResumeForPack(pack).level);
+          }
+        }
+      });
+    });
+
+    // Wire Play and Stage Picker buttons
+    layer.querySelectorAll<HTMLButtonElement>('[data-play-pack]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pack = WORLD_PACKS.find((p) => p.id === btn.dataset.playPack);
+        if (!pack) return;
         this.clearConfirmTimer();
         this.audio.playSwitch();
         this.callbacks.onPlayLevel(this.getResumeForPack(pack).level);
-      };
-
-      card.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('[data-pick-pack]')) return;
-        launch();
-      });
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          launch();
-        }
       });
     });
 
@@ -393,7 +492,34 @@ export class MenuView {
       });
     });
 
-    // Wire Level Picker Modal if open
+    // Smooth horizontal swipe gesture on the carousel (Cut-the-Rope mobile feel!)
+    const track = layer.querySelector<HTMLElement>('[data-ref="boxTrack"]');
+    if (track) {
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+      track.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        tracking = true;
+      });
+      track.addEventListener('pointerup', (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          this.clearConfirmTimer();
+          this.shiftBox(dx < 0 ? 1 : -1);
+        }
+      });
+      track.addEventListener('pointercancel', () => {
+        tracking = false;
+      });
+    }
+
+    // Wire Stage Picker Wooden Tray Modal if open
     if (pickerPack) {
       layer.querySelector('[data-close-picker="btn"]')?.addEventListener('click', () => {
         this.openPickerPackId = null;
@@ -419,16 +545,13 @@ export class MenuView {
 
   private buildPickerModalHtml(pack: WorldPack): string {
     const resumeId = this.getResumeForPack(pack).level.id;
+    const summary = summarizeWorldStars(pack.levels, this.saveData.levels);
+
     const tilesHtml = pack.levels
       .map((lvl, idx) => {
         const prog = this.saveData.levels[lvl.id];
-        const isStar = prog?.completed && lvl.par !== undefined && prog.bestMoves <= lvl.par;
+        const stars = prog?.completed ? computeStars(prog.bestMoves, lvl.par) : 0;
         const isCurrent = lvl.id === resumeId;
-        const badge = isStar
-          ? '<span class="badge-star">★</span>'
-          : prog?.completed
-            ? '<span class="badge-done">✓</span>'
-            : '';
         const parMeta = prog?.completed
           ? `${prog.bestMoves}${lvl.par !== undefined ? ` / ${lvl.par}` : ''}`
           : lvl.par !== undefined
@@ -436,13 +559,11 @@ export class MenuView {
             : '';
 
         return `
-          <button class="stage-tile ${prog?.completed ? 'done' : ''} ${isCurrent ? 'current' : ''}" data-level-id="${lvl.id}">
-            <div class="stage-tile-top">
-              <span class="stage-num">${idx + 1}</span>
-              <span>${badge}</span>
-            </div>
-            <div class="stage-tile-name">${lvl.name}</div>
-            <div class="stage-tile-par">${parMeta}</div>
+          <button class="stage-token ${prog?.completed ? 'done' : ''} ${isCurrent ? 'current' : ''}" data-level-id="${lvl.id}">
+            <div class="stage-token-num">${idx + 1}</div>
+            <div class="stage-token-stars">${starRowHtml(stars, 15)}</div>
+            <div class="stage-token-name">${lvl.name}</div>
+            <div class="stage-token-par">${parMeta}</div>
           </button>
         `;
       })
@@ -450,16 +571,19 @@ export class MenuView {
 
     return `
       <div class="picker-backdrop" data-close-picker="backdrop">
-        <div class="picker-board" style="--world-accent:${pack.accent}">
+        <div class="picker-tray" style="--world-accent:${pack.accent}">
           <div class="picker-header">
             <div class="picker-title-group">
-              <span class="picker-crest">${packCrestSvg(pack.id, pack.accent)}</span>
+              <img class="picker-thumb" src="${WORLD_BOX_ASSETS[pack.id] ?? ''}" alt="" />
               <div>
                 <h2 class="picker-title">${pack.name}</h2>
-                <div class="picker-sub">${pack.tagline}</div>
+                <div class="picker-sub">
+                  ${starSvg(true, 14)}
+                  <span>${summary.earnedStars} / ${summary.maxStars} · ${summary.cleared}/${summary.total} cleared</span>
+                </div>
               </div>
             </div>
-            <button class="hud-btn" data-close-picker="btn" aria-label="Close">✕</button>
+            <button class="wood-btn wood-btn-round" data-close-picker="btn" aria-label="Close">${ICONS.close}</button>
           </div>
           <div class="picker-grid-scroll">
             <div class="picker-grid">${tilesHtml}</div>
@@ -475,6 +599,7 @@ export class MenuView {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    window.removeEventListener('resize', this.onResizeBound);
+    for (const fn of this.cleanups) fn();
+    this.cleanups.length = 0;
   }
 }

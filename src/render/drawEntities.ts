@@ -152,6 +152,10 @@ export function collectWallItems(
           if (!wallSouth) {
             ctx.fillStyle = theme.wallSide;
             ctx.fillRect(px, py + ts - depth, ts, depth);
+            if ((x + rowY) % 2 === 0) {
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+              ctx.fillRect(px + ts * 0.48, py + ts - depth, 1.5, depth);
+            }
             ctx.fillStyle = theme.wallBorder;
             ctx.fillRect(px, py + ts - 2, ts, 2);
           }
@@ -166,22 +170,47 @@ export function collectWallItems(
             ctx.fillRect(px, topY, ts, capH);
           }
 
-          const bevel = Math.max(2, ts * 0.07);
+          // Painterly stone brick seam
+          ctx.strokeStyle = 'rgba(18, 22, 20, 0.12)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, topY + 0.5, ts - 1, ts - 1);
+
+          const bevel = Math.max(2, ts * 0.075);
           if (!wallNorth) {
             ctx.fillStyle = theme.wallHighlight;
             ctx.fillRect(px, topY, ts, bevel);
           }
           if (!wallWest) {
             ctx.fillStyle = theme.wallHighlight;
-            ctx.fillRect(px, topY, bevel * 0.8, capH);
+            ctx.fillRect(px, topY, bevel * 0.85, capH);
           }
           if (!wallSouth) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
             ctx.fillRect(px, topY + ts - bevel, ts, bevel);
           }
           if (!wallEast) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-            ctx.fillRect(px + ts - bevel * 0.8, topY, bevel * 0.8, capH);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+            ctx.fillRect(px + ts - bevel * 0.85, topY, bevel * 0.85, capH);
+          }
+
+          // Storybook corner moss tufts (courtyard/cloister) or brass studs (foundry/terrace)
+          const decorHash = (x * 37 + rowY * 73) % 11;
+          if ((theme.id === 'courtyard' || theme.id === 'cloister') && !wallSouth && decorHash < 3) {
+            ctx.fillStyle = theme.id === 'cloister' ? '#569c65' : '#68ad53';
+            const mx = px + ts * (0.24 + decorHash * 0.22);
+            const my = topY + ts - bevel * 0.5;
+            ctx.beginPath();
+            ctx.ellipse(mx, my, ts * 0.13, ts * 0.065, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#97d472';
+            ctx.beginPath();
+            ctx.ellipse(mx - ts * 0.03, my - ts * 0.02, ts * 0.06, ts * 0.03, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if ((theme.id === 'foundry' || theme.id === 'terrace') && !wallSouth && !wallNorth && decorHash === 0) {
+            ctx.fillStyle = 'rgba(224, 188, 99, 0.45)';
+            ctx.beginPath();
+            ctx.arc(px + ts * 0.5, topY + ts * 0.5, Math.max(1.8, ts * 0.05), 0, Math.PI * 2);
+            ctx.fill();
           }
         }
       },
@@ -569,14 +598,25 @@ export function collectPlayerItems(
         ctx.ellipse(cx, bodyY + ts * 0.06, rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = palette.body;
+        const bodyGrad = ctx.createRadialGradient(
+          cx - rx * 0.3,
+          bodyY - ry * 0.35,
+          rx * 0.1,
+          cx,
+          bodyY,
+          rx * 1.15,
+        );
+        bodyGrad.addColorStop(0, palette.bodyHighlight);
+        bodyGrad.addColorStop(0.55, palette.body);
+        bodyGrad.addColorStop(1, palette.bodyShadow);
+        ctx.fillStyle = bodyGrad;
         ctx.beginPath();
         ctx.ellipse(cx, bodyY, rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = palette.bodyHighlight;
+        ctx.fillStyle = 'rgba(255, 255, 245, 0.36)';
         ctx.beginPath();
-        ctx.ellipse(cx - rx * 0.28, bodyY - ry * 0.28, rx * 0.36, ry * 0.25, -0.45, 0, Math.PI * 2);
+        ctx.ellipse(cx - rx * 0.3, bodyY - ry * 0.32, rx * 0.32, ry * 0.18, -0.45, 0, Math.PI * 2);
         ctx.fill();
 
         const leafWave = Math.sin(timeSec * 3.6 + pv.player.id * 1.7) * 0.12;
@@ -652,6 +692,22 @@ function drawSproutFace(
   const blinkCycle = (timeSec + player.id * 1.9) % 4.3;
   const blinking = blinkCycle > 4.16;
 
+  // Cozy rosy storybook cheeks
+  ctx.fillStyle = 'rgba(255, 136, 130, 0.34)';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + side * (eyeSpread * 1.38) + lookX * 0.85,
+      eyeY + ts * 0.06,
+      ts * 0.055,
+      ts * 0.032,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+
   ctx.fillStyle = '#1f1a18';
   for (const side of [-1, 1]) {
     const ex = cx + side * eyeSpread + lookX;
@@ -659,11 +715,14 @@ function drawSproutFace(
       ctx.fillRect(ex - eyeR, eyeY - 1, eyeR * 2, 2);
     } else {
       ctx.beginPath();
-      ctx.arc(ex, eyeY, eyeR, 0, Math.PI * 2);
+      ctx.arc(ex, eyeY, eyeR * 1.06, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(ex - eyeR * 0.3, eyeY - eyeR * 0.32, Math.max(1, eyeR * 0.36), 0, Math.PI * 2);
+      ctx.arc(ex - eyeR * 0.32, eyeY - eyeR * 0.34, Math.max(1.1, eyeR * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex + eyeR * 0.28, eyeY + eyeR * 0.26, Math.max(0.7, eyeR * 0.18), 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#1f1a18';
     }

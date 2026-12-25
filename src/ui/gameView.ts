@@ -1,4 +1,5 @@
 import { AudioSynth } from '../audio/synth.ts';
+import { computeStars } from '../engine/scoring.ts';
 import { GameSession } from '../engine/session.ts';
 import { Direction, LevelDef, posEq } from '../engine/types.ts';
 import { attachKeyboardControls } from '../input/keyboard.ts';
@@ -13,9 +14,10 @@ import {
   saveProgress,
   setWorldResumeLevel,
 } from '../storage/progress.ts';
+import { ICONS } from './icons.ts';
 
 export interface GameViewCallbacks {
-  onOpenMenu: () => void;
+  onOpenMenu: (activePackId?: string) => void;
 }
 
 export class GameView {
@@ -35,7 +37,7 @@ export class GameView {
   private advanceTimer: number | null = null;
   private transitioning = false;
 
-  // Minimal DOM refs
+  // Clutter-free tactile HUD refs
   private levelLabelEl!: HTMLElement;
   private undoBtn!: HTMLButtonElement;
   private restartBtn!: HTMLButtonElement;
@@ -73,15 +75,15 @@ export class GameView {
         </div>
 
         <header class="hud-top">
-          <button class="hud-btn" data-ref="menuBtn" title="Menu" aria-label="Main Menu">☰</button>
-          <div class="hud-label" data-ref="levelLabel"></div>
-          <button class="hud-btn" data-ref="soundBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
+          <button class="wood-btn wood-btn-round" data-ref="menuBtn" title="Menu" aria-label="Main Menu">${ICONS.menu}</button>
+          <div class="wood-plaque" data-ref="levelLabel"></div>
+          <button class="wood-btn wood-btn-round" data-ref="soundBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
         </header>
 
         <footer class="hud-bottom">
-          <button class="hud-pill" data-ref="undoBtn" title="Undo (Z)" aria-label="Undo">↶</button>
-          <button class="hud-pill" data-ref="restartBtn" title="Reset (R)" aria-label="Reset">↺</button>
-          <button class="hud-pill hud-pill-switch" data-ref="switchBtn" title="Switch Sprout (Tab)" hidden></button>
+          <button class="wood-pill" data-ref="undoBtn" title="Undo (Z)" aria-label="Undo">${ICONS.undo}</button>
+          <button class="wood-pill" data-ref="restartBtn" title="Reset (R)" aria-label="Reset">${ICONS.reset}</button>
+          <button class="wood-pill wood-pill-switch" data-ref="switchBtn" title="Switch Sprout (Tab)" hidden></button>
         </footer>
       </div>
     `;
@@ -99,7 +101,7 @@ export class GameView {
 
     q<HTMLButtonElement>('menuBtn').addEventListener('click', () => {
       this.clearAdvanceTimer();
-      this.callbacks.onOpenMenu();
+      this.callbacks.onOpenMenu(this.customLevel ? undefined : this.currentPack.id);
     });
 
     this.soundBtn.addEventListener('click', () => {
@@ -172,7 +174,7 @@ export class GameView {
     const onKeyEsc = (e: KeyboardEvent): void => {
       if (e.code === 'Escape') {
         this.clearAdvanceTimer();
-        this.callbacks.onOpenMenu();
+        this.callbacks.onOpenMenu(this.customLevel ? undefined : this.currentPack.id);
       }
     };
     window.addEventListener('keydown', onKeyEsc);
@@ -252,6 +254,9 @@ export class GameView {
   private onLevelCleared(moves: number): void {
     this.transitioning = true;
 
+    const earnedStars = computeStars(moves, this.session.level.par);
+    this.renderer.triggerClearStars(earnedStars);
+
     const nextCandidate = !this.customLevel
       ? this.currentPack.levels[this.currentIndex + 1]
       : undefined;
@@ -268,17 +273,17 @@ export class GameView {
       }
     }
 
-    // Seamless auto-advance within the active World, then return cleanly to Main Menu
+    // Brief non-blocking 1-3 star celebration before gliding smoothly to the next stage
     this.advanceTimer = window.setTimeout(() => {
       this.stageWrapEl.classList.add('stage-fade-out');
       this.advanceTimer = window.setTimeout(() => {
         if (hasNext && nextCandidate) {
           this.loadLevel(nextCandidate, false);
         } else {
-          this.callbacks.onOpenMenu();
+          this.callbacks.onOpenMenu(this.customLevel ? undefined : this.currentPack.id);
         }
       }, 220);
-    }, 520);
+    }, 820);
   }
 
   private handleSwitch(targetIndex?: number): void {
@@ -330,7 +335,7 @@ export class GameView {
       this.levelLabelEl.textContent = `${pos}/${this.currentPack.levels.length} · ${level.name}`;
     }
 
-    this.soundBtn.textContent = this.audio.isMuted ? '🔇' : '🔊';
+    this.soundBtn.innerHTML = this.audio.isMuted ? ICONS.soundOff : ICONS.soundOn;
     this.undoBtn.disabled = !this.session.canUndo;
     this.restartBtn.disabled = state.moves === 0 && !this.session.canUndo;
 
@@ -339,7 +344,7 @@ export class GameView {
       const active = state.players[state.activePlayerIndex];
       const pal = PLAYER_PALETTES[(active.id - 1) % PLAYER_PALETTES.length];
       this.switchBtn.hidden = false;
-      this.switchBtn.innerHTML = `<span class="sprout-swatch" style="background:${pal.body}"></span> ${pal.name}`;
+      this.switchBtn.innerHTML = `<span class="sprout-swatch" style="background:${pal.body}"></span><span>${pal.name}</span>`;
     } else {
       this.switchBtn.hidden = true;
     }

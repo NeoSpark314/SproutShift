@@ -1,3 +1,4 @@
+import { StarRating } from '../engine/scoring.ts';
 import {
   DIR_DELTA,
   Direction,
@@ -44,6 +45,12 @@ export interface PlayerVisual {
 export interface DroppingBlockAnim {
   cells: readonly Pos[];
   colorIndex: number;
+  start: number;
+  duration: number;
+}
+
+export interface ClearStarsAnim {
+  stars: StarRating;
   start: number;
   duration: number;
 }
@@ -125,6 +132,7 @@ function cellCenterPx(pos: Pos, m: BoardMetrics): { x: number; y: number } {
 export class AnimationController {
   readonly particles = new ParticleSystem();
   readonly droppingBlocks: DroppingBlockAnim[] = [];
+  clearStars: ClearStarsAnim | null = null;
 
   private playerAnims = new Map<number, PlayerAnim>();
   private bumpAnims = new Map<number, BumpAnim>();
@@ -137,7 +145,20 @@ export class AnimationController {
     this.blockAnims.clear();
     this.droppingBlocks.length = 0;
     this.turnstileAnims.clear();
+    this.clearStars = null;
     this.particles.clear();
+  }
+
+  triggerClearStars(stars: StarRating, m: BoardMetrics): void {
+    const now = performance.now();
+    this.clearStars = {
+      stars,
+      start: now,
+      duration: 920,
+    };
+    const cx = m.offsetX + m.boardW * 0.5;
+    const cy = m.offsetY + m.boardH * 0.42;
+    this.particles.spawnCelebrate(cx, cy, 18 + stars * 10);
   }
 
   triggerEvents(

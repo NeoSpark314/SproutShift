@@ -1,12 +1,18 @@
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
 import './styles.css';
 import { AudioSynth } from './audio/synth.ts';
 import { LevelDef } from './engine/types.ts';
 import { WORLD_PACKS } from './levels/index.ts';
+import { assetCache } from './render/assets.ts';
 import { loadProgress } from './storage/progress.ts';
 import { decodeLevelFromHash } from './storage/share.ts';
 import { EditorView } from './ui/editorView.ts';
 import { GameView } from './ui/gameView.ts';
 import { MenuView } from './ui/menuView.ts';
+
+assetCache.preloadMenuAssets();
 
 const app = document.getElementById('app');
 if (!app) {
@@ -16,7 +22,7 @@ if (!app) {
 const audio = new AudioSynth(loadProgress().muted);
 let activeView: { destroy(): void } | null = null;
 
-function mountMenu(): void {
+function mountMenu(activePackId?: string): void {
   activeView?.destroy();
   activeView = new MenuView(
     app!,
@@ -25,6 +31,7 @@ function mountMenu(): void {
       onPlayLevel: (level) => mountGame(level, false),
       onOpenEditor: (level) => mountEditor(level),
     },
+    activePackId,
   );
 }
 
@@ -34,7 +41,7 @@ function mountGame(level: LevelDef, isCustom = false): void {
     app!,
     audio,
     {
-      onOpenMenu: () => mountMenu(),
+      onOpenMenu: (activePackId) => mountMenu(activePackId),
     },
     level,
     isCustom,
