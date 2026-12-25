@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { analyzeLevel } from '../src/engine/analyzer.ts';
 import { solveLevel } from '../src/engine/solver.ts';
 import { ALL_LEVELS, GENERATED_LEVELS, WORLDS } from '../src/levels/index.ts';
 
@@ -16,6 +17,14 @@ describe('All Levels Integrity (Campaign + Generated Lab)', () => {
         const curr = levels[i].difficulty ?? 0;
         expect(curr).toBeGreaterThanOrEqual(prev);
       }
+    }
+  });
+
+  it('ensures every generated one-way arrow is actually crossed (no fake walls)', () => {
+    for (const level of GENERATED_LEVELS) {
+      const a = analyzeLevel(level, { maxStates: 60_000, checkEssentiality: false });
+      expect(a.solvable).toBe(true);
+      expect(a.distinctOneWaysCrossed).toBe(a.totalOneWayTiles);
     }
   });
 

@@ -1,7 +1,7 @@
 import { parseLevel } from './parser.ts';
 import { applyMove, tileAt } from './rules.ts';
 import { solveLevel, SolveOptions, SolveResult } from './solver.ts';
-import { Direction, getOneWayDir, LevelDef } from './types.ts';
+import { DIR_DELTA, Direction, getOneWayDir, LevelDef } from './types.ts';
 
 export interface PuzzleAnalysis {
   readonly solvable: boolean;
@@ -19,6 +19,8 @@ export interface PuzzleAnalysis {
   readonly multiSpinTurnstiles: number;
   readonly revolvingPasses: number;
   readonly oneWayCrossings: number;
+  readonly distinctOneWaysCrossed: number;
+  readonly totalOneWayTiles: number;
   readonly forcedSwitches: number;
   readonly unusedBlocks: number;
   readonly unusedTurnstiles: number;
@@ -103,6 +105,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
       multiSpinTurnstiles: 0,
       revolvingPasses: 0,
       oneWayCrossings: 0,
+      distinctOneWaysCrossed: 0,
+      totalOneWayTiles: 0,
       forcedSwitches: 0,
       unusedBlocks: 0,
       unusedTurnstiles: 0,
@@ -128,6 +132,9 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
   let revolvingPasses = 0;
   let oneWayCrossings = 0;
   let forcedSwitches = 0;
+
+  const crossedOneWayKeys = new Set<string>();
+  const totalOneWayTiles = state.tiles.filter((t) => getOneWayDir(t) !== null).length;
 
   const blockDirs = new Map<string, Set<Direction>>();
   const turnstileCounts = new Map<string, number>();
@@ -157,6 +164,12 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         const set = blockDirs.get(ev.blockId) ?? new Set<Direction>();
         set.add(ev.dir);
         blockDirs.set(ev.blockId, set);
+        for (const c of ev.toCells) {
+          if (getOneWayDir(tileAt(activeState, c)) !== null) {
+            oneWayCrossings++;
+            crossedOneWayKeys.add(`${c.x},${c.y}`);
+          }
+        }
       } else if (ev.type === 'block_drop') {
         blockDrops++;
         stepHasAction = true;
@@ -169,11 +182,14 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
           revolvingPasses++;
           stepHasAction = true;
         }
-        if (
-          getOneWayDir(tileAt(activeState, ev.to)) !== null ||
-          (ev.passThrough && getOneWayDir(tileAt(activeState, ev.passThrough)) !== null)
-        ) {
+        if (getOneWayDir(tileAt(activeState, ev.to)) !== null) {
           oneWayCrossings++;
+          crossedOneWayKeys.add(`${ev.to.x},${ev.to.y}`);
+          stepHasAction = true;
+        }
+        if (ev.passThrough && getOneWayDir(tileAt(activeState, ev.passThrough)) !== null) {
+          oneWayCrossings++;
+          crossedOneWayKeys.add(`${ev.passThrough.x},${ev.passThrough.y}`);
           stepHasAction = true;
         }
       }
@@ -225,21 +241,59 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
       }
     }
 
-    // Check if stripping one-way arrows shortens the optimal path significantly
-    const hasOneWay = level.grid.some((row) => /[><^v]/.test(row));
-    if (hasOneWay) {
-      const stripped: LevelDef = {
-        ...level,
-        grid: level.grid.map((row) => row.replace(/[><^v]/g, '.')),
-      };
-      const strippedRes = solveLevel(stripped, { maxStates: Math.min(maxStates, 25_000) });
-      if (
-        strippedRes.solvable &&
-        strippedRes.optimalMoves !== null &&
-        strippedRes.optimalMoves <= optimalMoves - 2
-      ) {
-        oneWayEssential = true;
+    // Strict Two-Sided One-Way Essentiality:
+    // An arrow tile is genuinely purposeful ONLY if:
+    //  1) It is actually crossed along the optimal path (never an untouched wall-impersonator!)
+    //  2) Its entry & exit tiles are not solid walls (connects two real walkable spaces)
+    //  3) Replacing it with floor '.' strictly shortens the optimal solution (blocking direction matters)
+    //  4) Replacing it with wall '#' makes the puzzle unsolvable or strictly longer (passable direction matters)
+    if (crossedOneWayKeys.size > 0) {
+      const initial = parseLevel(level);
+      let foundGenuineValve = false;
+
+      for (const key of crossedOneWayKeys) {
+        const [xs, ys] = key.split(',');
+        const ax = Number(xs);
+        const ay = Number(ys);
+        const dir = getOneWayDir(tileAt(initial, { x: ax, y: ay }));
+        if (!dir) continue;
+        const d = DIR_DELTA[dir];
+        const prevTile = tileAt(initial, { x: ax - d.x, y: ay - d.y });
+        const nextTile = tileAt(initial, { x: ax + d.x, y: ay + d.y });
+        if (prevTile === 'wall' || nextTile === 'wall') continue;
+
+        const asFloorGrid = level.grid.map((row, y) =>
+          y === ay ? row.slice(0, ax) + '.' + row.slice(ax + 1) : row,
+        );
+        const asFloorRes = solveLevel(
+          { ...level, grid: asFloorGrid },
+          { maxStates: Math.min(maxStates, 20_000) },
+        );
+        const blocksShortcut =
+          asFloorRes.solvable &&
+          asFloorRes.optimalMoves !== null &&
+          asFloorRes.optimalMoves <= optimalMoves - 2;
+        if (!blocksShortcut) continue;
+
+        const asWallGrid = level.grid.map((row, y) =>
+          y === ay ? row.slice(0, ax) + '#' + row.slice(ax + 1) : row,
+        );
+        const asWallRes = solveLevel(
+          { ...level, grid: asWallGrid },
+          { maxStates: Math.min(maxStates, 20_000) },
+        );
+        const passageNeeded =
+          !asWallRes.solvable ||
+          asWallRes.optimalMoves === null ||
+          asWallRes.optimalMoves > optimalMoves;
+
+        if (passageNeeded) {
+          foundGenuineValve = true;
+          break;
+        }
       }
+
+      oneWayEssential = foundGenuineValve;
     }
   }
 
@@ -301,6 +355,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     multiSpinTurnstiles,
     revolvingPasses,
     oneWayCrossings,
+    distinctOneWaysCrossed: crossedOneWayKeys.size,
+    totalOneWayTiles,
     forcedSwitches,
     unusedBlocks,
     unusedTurnstiles,

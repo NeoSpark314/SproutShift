@@ -2,52 +2,13 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
-  // Score: 117.2 | Diff: 35 | States: 64 | Density: 40% | Symmetry: 100%
+  // Score: 108.4 | Diff: 31 | States: 27 | Density: 40% | Symmetry: 100%
   {
     id: 'gen-gears-01-coupled-shaft',
     world: 5,
     name: 'Coupled Shaft',
     par: 10,
-    difficulty: 35,
-    grid: [
-      '##########',
-      '#....~..E#',
-      '#.*....*.#',
-      '#...~....#',
-      '#1...~...#',
-      '##########',
-    ],
-    turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'S'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
-    ],
-  },
-  // Score: 109.2 | Diff: 35 | States: 47 | Density: 36% | Symmetry: 100%
-  {
-    id: 'gen-gears-02-teal-twin',
-    world: 5,
-    name: 'Teal Twin',
-    par: 11,
-    difficulty: 35,
-    grid: [
-      '##########',
-      '#1...~...#',
-      '#.*....*.#',
-      '#....~..E#',
-      '##########',
-    ],
-    turnstiles: [
-      { x: 2, y: 2, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
-    ],
-  },
-  // Score: 105.5 | Diff: 35 | States: 36 | Density: 25% | Symmetry: 100%
-  {
-    id: 'gen-gears-03-remote-latch',
-    world: 5,
-    name: 'Remote Latch',
-    par: 12,
-    difficulty: 35,
+    difficulty: 31,
     grid: [
       '#########',
       '#1..#..E#',
@@ -56,68 +17,104 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
       '#########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['E'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['S', 'W'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 109.4 | Diff: 36 | States: 44 | Density: 25% | Symmetry: 100%
+  // Score: 105.8 | Diff: 33 | States: 41 | Density: 30% | Symmetry: 100%
+  {
+    id: 'gen-gears-02-teal-twin',
+    world: 5,
+    name: 'Teal Twin',
+    par: 10,
+    difficulty: 33,
+    grid: [
+      '#########',
+      '#...#..E#',
+      '#.*...*.#',
+      '#1..#...#',
+      '#########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['W'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 105.6 | Diff: 33 | States: 38 | Density: 30% | Symmetry: 100%
+  {
+    id: 'gen-gears-03-remote-latch',
+    world: 5,
+    name: 'Remote Latch',
+    par: 10,
+    difficulty: 33,
+    grid: [
+      '#########',
+      '#...#...#',
+      '#1*...*E#',
+      '#...#...#',
+      '#########',
+    ],
+    turnstiles: [
+      { x: 2, y: 2, arms: ['N'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['W'], linkGroup: 1 },
+    ],
+  },
+  // Score: 109 | Diff: 38 | States: 45 | Density: 29% | Symmetry: 100%
   {
     id: 'gen-gears-04-gearbox-lock',
     world: 5,
     name: 'Gearbox Lock',
-    par: 12,
-    difficulty: 36,
+    par: 14,
+    difficulty: 38,
     grid: [
       '##########',
-      '#....~..E#',
+      '#...1#..E#',
       '#.*....*.#',
-      '#1...~...#',
+      '#....#...#',
       '##########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 106.9 | Diff: 37 | States: 112 | Density: 30% | Symmetry: 100%
+  // Score: 104.9 | Diff: 40 | States: 69 | Density: 29% | Symmetry: 100%
   {
     id: 'gen-gears-05-sync-chamber',
     world: 5,
     name: 'Sync Chamber',
-    par: 10,
-    difficulty: 37,
+    par: 14,
+    difficulty: 40,
     grid: [
-      '###########',
-      '#....#...E#',
-      '#..1.*....#',
-      '#.*.....*.#',
-      '#....#....#',
-      '###########',
+      '##########',
+      '#....#...#',
+      '#.*1...*.#',
+      '#..A.#.~E#',
+      '##########',
     ],
     turnstiles: [
-      { x: 2, y: 3, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 8, y: 3, arms: ['N', 'S', 'W'], linkGroup: 1 },
-      { x: 5, y: 2, arms: ['S', 'W'] },
+      { x: 2, y: 2, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['N'], linkGroup: 1 },
     ],
   },
-  // Score: 119 | Diff: 51 | States: 161 | Density: 31% | Symmetry: 100%
+  // Score: 137.7 | Diff: 41 | States: 72 | Density: 82% | Symmetry: 100%
   {
     id: 'gen-gears-06-clockwork-pair',
     world: 5,
     name: 'Clockwork Pair',
-    par: 16,
-    difficulty: 51,
+    par: 11,
+    difficulty: 41,
     grid: [
       '###########',
-      '#....~..~E#',
-      '#.........#',
-      '#1.A*.*...#',
-      '#....~....#',
+      '#.1....~.E#',
+      '#..*..*...#',
+      '#AA.......#',
+      '#~........#',
       '###########',
     ],
     turnstiles: [
-      { x: 4, y: 3, arms: ['N', 'E'], linkGroup: 1 },
-      { x: 6, y: 3, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
     ],
   },
 ];

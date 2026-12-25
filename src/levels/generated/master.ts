@@ -2,123 +2,122 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
-  // Score: 128.4 | Diff: 63 | States: 553 | Density: 22% | Symmetry: 100%
+  // Score: 156.8 | Diff: 63 | States: 183 | Density: 47% | Symmetry: 100%
   {
     id: 'gen-master-01-split-valve',
     world: 7,
     name: 'Split Valve',
-    par: 18,
+    par: 17,
     difficulty: 63,
     grid: [
       '##########',
-      '#~~..#.^E#',
-      '#1*....*.#',
-      '#....#..2#',
+      '#..1.#..2#',
+      '#.*.v..*.#',
+      '#....#..E#',
       '##########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['E'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
+      { x: 7, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 147.4 | Diff: 67 | States: 656 | Density: 69% | Symmetry: 88%
+  // Score: 180 | Diff: 80 | States: 1379 | Density: 56% | Symmetry: 100%
   {
     id: 'gen-master-02-twin-current',
     world: 7,
     name: 'Twin Current',
     par: 16,
-    difficulty: 67,
+    difficulty: 80,
     grid: [
-      '##########',
-      '#.1..#...#',
-      '#...*.*..#',
-      '#.^..2..E#',
-      '##...#..##',
-      '##########',
+      '###########',
+      '#....#....#',
+      '#...^A...2#',
+      '#..*...*..#',
+      '#1...#~..E#',
+      '###########',
     ],
     turnstiles: [
-      { x: 4, y: 2, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['N'], linkGroup: 1 },
+      { x: 3, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 7, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 162.8 | Diff: 72 | States: 419 | Density: 37% | Symmetry: 94%
+  // Score: 144.3 | Diff: 81 | States: 2477 | Density: 50% | Symmetry: 100%
   {
     id: 'gen-master-03-relay-shaft',
     world: 7,
     name: 'Relay Shaft',
-    par: 19,
-    difficulty: 72,
+    par: 24,
+    difficulty: 81,
     grid: [
       '###########',
-      '#..#...#~.#',
-      '#....~...E#',
-      '#...*.*.#.#',
-      '#.A1....<2#',
+      '#....#....#',
+      '#.........#',
+      '#1..*.*..2#',
+      '#....#...E#',
       '###########',
     ],
     turnstiles: [
-      { x: 4, y: 3, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 6, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 4, y: 3, arms: ['N'], linkGroup: 1 },
+      { x: 6, y: 3, arms: ['S'], linkGroup: 1 },
     ],
   },
-  // Score: 154.7 | Diff: 72 | States: 537 | Density: 71% | Symmetry: 81%
+  // Score: 161.2 | Diff: 82 | States: 620 | Density: 31% | Symmetry: 100%
   {
     id: 'gen-master-04-mirror-lock',
     world: 7,
     name: 'Mirror Lock',
-    par: 21,
-    difficulty: 72,
+    par: 26,
+    difficulty: 82,
     grid: [
       '##########',
-      '##...#.E.#',
-      '#..*~.*..#',
-      '#.1..2...#',
-      '#.#..#.#.#',
+      '#.A.<..~E#',
+      '#.1*..*..#',
+      '##...2..##',
       '##########',
     ],
     turnstiles: [
-      { x: 3, y: 2, arms: ['S'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 150 | Diff: 73 | States: 5122 | Density: 44% | Symmetry: 100%
+  // Score: 155.7 | Diff: 87 | States: 1817 | Density: 63% | Symmetry: 100%
   {
     id: 'gen-master-05-crosswind',
     world: 7,
     name: 'Crosswind',
-    par: 16,
-    difficulty: 73,
+    par: 30,
+    difficulty: 87,
     grid: [
       '###########',
-      '#.....2...#',
-      '#.........#',
-      '#..*...*..#',
-      '#1......~E#',
+      '#.1..2.~.E#',
+      '#...*.*...#',
+      '#.AA......#',
       '##.......##',
       '###########',
     ],
     turnstiles: [
-      { x: 3, y: 3, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 7, y: 3, arms: ['E'], linkGroup: 1 },
+      { x: 4, y: 2, arms: ['S', 'W'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 154.7 | Diff: 81 | States: 780 | Density: 29% | Symmetry: 100%
+  // Score: 154.7 | Diff: 92 | States: 4415 | Density: 42% | Symmetry: 100%
   {
     id: 'gen-master-06-vault-knot',
     world: 7,
     name: 'Vault Knot',
-    par: 24,
-    difficulty: 81,
+    par: 26,
+    difficulty: 92,
     grid: [
-      '##########',
-      '#..A<...E#',
-      '#..*.*.2.#',
-      '##1....~##',
-      '##########',
+      '###########',
+      '#....2..~.#',
+      '#.1....A#E#',
+      '#...*.*.#.#',
+      '#.........#',
+      '###########',
     ],
     turnstiles: [
-      { x: 3, y: 2, arms: ['E'], linkGroup: 1 },
-      { x: 5, y: 2, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 4, y: 3, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 6, y: 3, arms: ['N', 'S'], linkGroup: 1 },
     ],
   },
 ];

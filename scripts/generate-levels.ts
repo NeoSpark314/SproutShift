@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeLevel, PuzzleAnalysis } from '../src/engine/analyzer.ts';
 import { parseLevel, serializeStateToLevel, sortDirections } from '../src/engine/parser.ts';
+import { applyMove, tileAt } from '../src/engine/rules.ts';
 import { solveLevel } from '../src/engine/solver.ts';
 import {
   DIR_DELTA,
   Direction,
   DIRECTIONS,
   GameState,
+  getOneWayDir,
   LevelDef,
   Pos,
   rotateDir,
@@ -21,7 +23,6 @@ interface PackConfig {
   readonly id: PackId;
   readonly worldId: number;
   readonly worldName: string;
-  readonly worldSubtitle: string;
   readonly fileName: string;
   readonly exportName: string;
   readonly targetCount: number;
@@ -36,14 +37,13 @@ const PACKS: readonly PackConfig[] = [
   {
     id: 'gears',
     worldId: 5,
-    worldName: 'Lab: Geared Mechanisms',
-    worldSubtitle: 'Generated puzzles with synchronized linked turnstiles',
+    worldName: 'Geared Mechanisms',
     fileName: 'gears.ts',
     exportName: 'GENERATED_GEARS_LEVELS',
     targetCount: 6,
     minMoves: 10,
     maxMoves: 30,
-    iterations: 1600,
+    iterations: 1800,
     seed: 314159,
     names: [
       'Coupled Shaft',
@@ -59,15 +59,14 @@ const PACKS: readonly PackConfig[] = [
   {
     id: 'oneway',
     worldId: 6,
-    worldName: 'Lab: One-Way Currents',
-    worldSubtitle: 'Generated puzzles with directional floor valves',
+    worldName: 'One-Way Currents',
     fileName: 'oneway.ts',
     exportName: 'GENERATED_ONEWAY_LEVELS',
     targetCount: 6,
     minMoves: 10,
     maxMoves: 32,
-    iterations: 4500,
-    seed: 271828,
+    iterations: 6500,
+    seed: 271829,
     names: [
       'Slipstream',
       'Diode Gate',
@@ -82,15 +81,14 @@ const PACKS: readonly PackConfig[] = [
   {
     id: 'master',
     worldId: 7,
-    worldName: 'Lab: Deep Vault',
-    worldSubtitle: 'Harder generated mixes with two sprouts, gears, and valves',
+    worldName: 'Deep Vault',
     fileName: 'master.ts',
     exportName: 'GENERATED_MASTER_LEVELS',
     targetCount: 6,
     minMoves: 14,
     maxMoves: 36,
-    iterations: 1800,
-    seed: 161803,
+    iterations: 2200,
+    seed: 161805,
     names: [
       'Split Valve',
       'Twin Current',
@@ -146,6 +144,7 @@ const ARM_SHAPES: readonly (readonly Direction[])[] = [
 ];
 
 const ONEWAY_CHARS: readonly string[] = ['^', '>', 'v', '<'];
+const CHAR_TO_DIR: Record<string, Direction> = { '^': 'N', '>': 'E', v: 'S', '<': 'W' };
 
 function cloneGrid(grid: readonly string[]): string[][] {
   return grid.map((r) => r.split(''));
@@ -155,7 +154,12 @@ function gridToStrings(chars: string[][]): string[] {
   return chars.map((r) => r.join(''));
 }
 
-function isFreeForEntity(g: string[][], x: number, y: number, turnstiles: TurnstileDef[]): boolean {
+function isFreeForEntity(
+  g: string[][],
+  x: number,
+  y: number,
+  turnstiles: readonly TurnstileDef[],
+): boolean {
   const ch = g[y]?.[x];
   if (ch !== '.') return false;
   for (const t of turnstiles) {
@@ -169,8 +173,19 @@ function isFreeForEntity(g: string[][], x: number, y: number, turnstiles: Turnst
 }
 
 /**
- * Architectural symmetric room templates tailored so mechanics have meaningful chokepoints.
+ * Checks whether placing a one-way arrow `arrowChar` at (x,y) connects two real non-wall tiles
+ * (never pointing directly into a wall or backed against a wall!).
  */
+function isSensibleArrowSpot(g: string[][], x: number, y: number, arrowChar: string): boolean {
+  const dir = CHAR_TO_DIR[arrowChar];
+  if (!dir) return false;
+  const d = DIR_DELTA[dir];
+  const prev = g[y - d.y]?.[x - d.x];
+  const next = g[y + d.y]?.[x + d.x];
+  if (!prev || !next) return false;
+  return prev !== '#' && next !== '#';
+}
+
 function makeRoomSkeleton(rng: Rng, w: number, h: number, pack: PackConfig): string[][] {
   const g: string[][] = [];
   for (let y = 0; y < h; y++) {
@@ -184,16 +199,11 @@ function makeRoomSkeleton(rng: Rng, w: number, h: number, pack: PackConfig): str
   if (pack.id === 'oneway') {
     const template = rng.int(0, 2);
     if (template === 0) {
-      // Twin-chamber vertical divider with 2 symmetric doorways (prime valve spots!)
+      // Twin-chamber vertical divider with 2 symmetric doorways (ideal for directional loops!)
       const midX = Math.floor(w / 2);
       for (let y = 1; y < h - 1; y++) g[y][midX] = '#';
       g[1][midX] = '.';
       g[h - 2][midX] = '.';
-      if (w >= 10 && rng.chance(0.45)) {
-        // Optional secondary symmetric notch
-        g[Math.floor(h / 2)][2] = '#';
-        g[Math.floor(h / 2)][w - 3] = '#';
-      }
     } else if (template === 1 && h >= 6) {
       // Horizontal split loop: top gallery + bottom return with 2 symmetric vertical passages
       const midY = Math.floor(h / 2);
@@ -202,14 +212,14 @@ function makeRoomSkeleton(rng: Rng, w: number, h: number, pack: PackConfig): str
       g[midY][gx] = '.';
       g[midY][w - 1 - gx] = '.';
     } else {
-      // Symmetric twin pillars creating 3 tight lanes
-      const px = rng.int(3, Math.floor(w / 2));
-      const py = Math.floor(h / 2);
-      g[py][px] = '#';
-      g[py][w - 1 - px] = '#';
+      // Central ring pillar creating a clean clockwise / counter-clockwise loop
+      const cx = Math.floor(w / 2);
+      const cy = Math.floor(h / 2);
+      g[cy][cx] = '#';
+      if (w >= 9) g[cy][w - 1 - cx] = '#';
       if (h >= 6) {
-        g[py - 1][px] = '#';
-        g[py - 1][w - 1 - px] = '#';
+        g[cy - 1][cx] = '#';
+        if (w >= 9) g[cy - 1][w - 1 - cx] = '#';
       }
     }
     return g;
@@ -218,29 +228,20 @@ function makeRoomSkeleton(rng: Rng, w: number, h: number, pack: PackConfig): str
   if (pack.id === 'gears') {
     const template = rng.int(0, 2);
     if (template === 0) {
-      // Tight 5-row gear corridor (turnstiles span full height -> impossible to walk around!)
-      if (h === 5 && rng.chance(0.5)) {
-        // Optional symmetric corner wall blocking one sweep quadrant
+      if (h === 5 && rng.chance(0.45)) {
         const cx = rng.pick([2, Math.floor(w / 2)]);
         g[1][cx] = '#';
         if (rng.chance(0.5)) g[h - 2][w - 1 - cx] = '#';
       }
     } else if (template === 1 && h >= 6) {
-      // Framed East exit vault + symmetric West pocket
       g[h - 2][w - 2] = '#';
       g[h - 2][w - 3] = '#';
       g[h - 2][1] = '#';
       g[h - 2][2] = '#';
     } else {
-      // Central moat or symmetric wall divider leaving turnstile bays clear
       const midX = Math.floor(w / 2);
-      if (rng.chance(0.5)) {
-        g[1][midX] = '#';
-        g[h - 2][midX] = '#';
-      } else {
-        g[1][midX] = '~';
-        g[h - 2][midX] = '~';
-      }
+      g[1][midX] = '#';
+      g[h - 2][midX] = '#';
     }
     return g;
   }
@@ -263,10 +264,10 @@ function makeRoomSkeleton(rng: Rng, w: number, h: number, pack: PackConfig): str
   return g;
 }
 
-/**
- * Finds architectural chokepoint cells (pinched between two walls/pits) ideal for one-way valves.
- */
-function findPinchCells(g: string[][], turnstiles: TurnstileDef[]): Array<{ x: number; y: number; preferred: string[] }> {
+function findPinchCells(
+  g: string[][],
+  turnstiles: readonly TurnstileDef[],
+): Array<{ x: number; y: number; preferred: string[] }> {
   const h = g.length;
   const w = g[0].length;
   const isSolid = (x: number, y: number): boolean =>
@@ -276,8 +277,10 @@ function findPinchCells(g: string[][], turnstiles: TurnstileDef[]): Array<{ x: n
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       if (!isFreeForEntity(g, x, y, turnstiles)) continue;
-      const horizPinch = isSolid(x, y - 1) && isSolid(x, y + 1) && !isSolid(x - 1, y) && !isSolid(x + 1, y);
-      const vertPinch = isSolid(x - 1, y) && isSolid(x + 1, y) && !isSolid(x, y - 1) && !isSolid(x, y + 1);
+      const horizPinch =
+        isSolid(x, y - 1) && isSolid(x, y + 1) && !isSolid(x - 1, y) && !isSolid(x + 1, y);
+      const vertPinch =
+        isSolid(x - 1, y) && isSolid(x + 1, y) && !isSolid(x, y - 1) && !isSolid(x, y + 1);
       if (horizPinch) result.push({ x, y, preferred: ['>', '<'] });
       else if (vertPinch) result.push({ x, y, preferred: ['^', 'v'] });
     }
@@ -301,19 +304,16 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
             [9, 6],
             [10, 6],
             [11, 6],
-            [10, 7],
           ]
         : [
             [10, 5],
             [10, 6],
             [11, 6],
-            [11, 7],
           ];
   const [w, h] = rng.pick(sizes);
   const g = makeRoomSkeleton(rng, w, h, pack);
   const turnstiles: TurnstileDef[] = [];
 
-  // Place exit on East side
   const exitY = rng.chance(0.55) ? 1 : rng.int(1, h - 2);
   const exitX = w - 2;
   g[exitY][exitX] = 'E';
@@ -362,46 +362,41 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
     let p2y = py;
 
     if (layout === 0) {
-      // Interlocking distance-2 pair in center!
       p1x = Math.floor(w / 2) - 1;
       p2x = p1x + 2;
     } else if (layout === 1) {
-      // Mirrored pair spanning West and East chambers
       p1x = 2;
       p2x = w - 3;
       if (h >= 6 && rng.chance(0.4)) p2y = h - 1 - py;
     } else {
-      // Distance-3 pair (one free aisle between them)
       p1x = 3;
       p2x = Math.min(w - 3, 6);
     }
 
     g[py][p1x] = '.';
     g[p2y][p2x] = '.';
-    // Clear initial arm neighborhood if needed so linked pair always places cleanly
-    const a1 = rng.pick(ARM_SHAPES.slice(0, 14));
-    const a2 = rng.pick(ARM_SHAPES.slice(0, 14));
-    tryPlaceTurnstile(p1x, py, a1, 1);
-    tryPlaceTurnstile(p2x, p2y, a2, 1);
+    tryPlaceTurnstile(p1x, py, rng.pick(ARM_SHAPES.slice(0, 14)), 1);
+    tryPlaceTurnstile(p2x, p2y, rng.pick(ARM_SHAPES.slice(0, 14)), 1);
 
-    // Optional 3rd unlinked turnstile acting as a local obstacle
-    if (rng.chance(0.35) && w >= 10) {
+    if (rng.chance(0.3) && w >= 10) {
       const p3x = Math.floor((p1x + p2x) / 2);
       const p3y = h >= 6 ? h - 1 - py : 2;
       tryPlaceTurnstile(p3x, p3y, rng.pick(ARM_SHAPES.slice(4, 13)));
     }
   } else if (pack.id === 'oneway') {
-    // 1 or 2 turnstiles placed away from the divider
-    const tsCount = rng.int(0, 2);
+    // 1 or 2 turnstiles in the chambers flanking the one-way divider
+    const tsCount = rng.int(1, 2);
     for (let i = 0; i < tsCount; i++) {
-      const px = i === 0 ? rng.int(2, Math.max(2, Math.floor(w / 2) - 1)) : rng.int(Math.floor(w / 2) + 1, w - 3);
+      const px =
+        i === 0
+          ? rng.int(2, Math.max(2, Math.floor(w / 2) - 1))
+          : rng.int(Math.min(w - 3, Math.floor(w / 2) + 1), w - 3);
       const py = h === 5 ? 2 : rng.int(2, h - 3);
       if (g[py][px] === '.') {
         tryPlaceTurnstile(px, py, rng.pick(ARM_SHAPES.slice(4, 14)));
       }
     }
   } else {
-    // Master pack: linked gear pair
     const py = h === 5 ? 2 : rng.int(2, h - 3);
     const p1x = rng.int(2, Math.max(2, Math.floor(w / 2) - 1));
     const p2x = rng.chance(0.55) ? p1x + 2 : Math.min(w - 3, w - 1 - p1x);
@@ -411,13 +406,13 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
     tryPlaceTurnstile(p2x, py, rng.pick(ARM_SHAPES.slice(0, 14)), 1);
   }
 
-  // Reverse-seeded pit + matching block placement
-  const wantBlocks = pack.id === 'gears' ? rng.chance(0.65) : rng.chance(0.85);
+  // Pit + matching block placement
+  const wantBlocks = pack.id === 'gears' ? rng.chance(0.55) : rng.chance(0.8);
   const blockLetters = ['A', 'B'];
   let bIdx = 0;
 
   if (wantBlocks) {
-    const useBeam = rng.chance(0.4);
+    const useBeam = rng.chance(0.38);
     if (useBeam && exitX >= 4) {
       const pitY = exitY;
       const pitX = exitX - 2;
@@ -445,8 +440,8 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
     } else {
       const pitCount = rng.int(1, 2);
       for (let p = 0; p < pitCount && bIdx < blockLetters.length; p++) {
-        const px = p === 0 && rng.chance(0.7) ? exitX - 1 : rng.int(2, w - 3);
-        const py = p === 0 && rng.chance(0.7) ? exitY : rng.int(1, h - 2);
+        const px = p === 0 && rng.chance(0.75) ? exitX - 1 : rng.int(2, w - 3);
+        const py = p === 0 && rng.chance(0.75) ? exitY : rng.int(1, h - 2);
         if (!isFreeForEntity(g, px, py, turnstiles)) continue;
         g[py][px] = '~';
         for (let tries = 0; tries < 25; tries++) {
@@ -461,29 +456,50 @@ function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
     }
   }
 
-  // Place one-way valves preferentially in pinch/doorway cells!
-  if (pack.id === 'oneway' || (pack.id === 'master' && rng.chance(0.8))) {
+  // Place sensible one-way valves (ONLY on tiles connecting two open spaces — never into walls!)
+  if (pack.id === 'oneway' || (pack.id === 'master' && rng.chance(0.7))) {
     const pinches = findPinchCells(g, turnstiles);
     let placedArrows = 0;
-    for (const pinch of pinches) {
-      if (placedArrows >= 3) break;
-      if (rng.chance(0.85)) {
-        g[pinch.y][pinch.x] = rng.pick(pinch.preferred);
+    // If there are 2 parallel pinch doorways, bias them in OPPOSITE directions to form a true loop!
+    if (pinches.length >= 2 && rng.chance(0.75)) {
+      const a = pinches[0];
+      const b = pinches[1];
+      const dirA = rng.pick(a.preferred);
+      const dirB =
+        b.preferred.length === 2
+          ? b.preferred.find((c) => c !== dirA) ?? rng.pick(b.preferred)
+          : rng.pick(b.preferred);
+      if (isSensibleArrowSpot(g, a.x, a.y, dirA)) {
+        g[a.y][a.x] = dirA;
         placedArrows++;
       }
+      if (isSensibleArrowSpot(g, b.x, b.y, dirB)) {
+        g[b.y][b.x] = dirB;
+        placedArrows++;
+      }
+    } else {
+      for (const pinch of pinches) {
+        if (placedArrows >= 2) break;
+        const ch = rng.pick(pinch.preferred);
+        if (isSensibleArrowSpot(g, pinch.x, pinch.y, ch)) {
+          g[pinch.y][pinch.x] = ch;
+          placedArrows++;
+        }
+      }
     }
-    const targetArrows = pack.id === 'oneway' ? rng.int(2, 4) : rng.int(1, 2);
+    const targetArrows = pack.id === 'oneway' ? rng.int(1, 3) : 1;
     for (let tries = 0; tries < 20 && placedArrows < targetArrows; tries++) {
       const ax = rng.int(2, w - 3);
       const ay = rng.int(1, h - 2);
-      if (g[ay][ax] === '.') {
-        g[ay][ax] = rng.pick(ONEWAY_CHARS);
+      const ch = rng.pick(ONEWAY_CHARS);
+      if (g[ay][ax] === '.' && isSensibleArrowSpot(g, ax, ay, ch)) {
+        g[ay][ax] = ch;
         placedArrows++;
       }
     }
   }
 
-  // Place Player 1 on West side
+  // Place Player 1
   let placedP1 = false;
   for (let tries = 0; tries < 30; tries++) {
     const px = rng.int(1, Math.min(3, w - 3));
@@ -576,17 +592,20 @@ function mutateLevel(rng: Rng, base: LevelDef, pack: PackConfig): LevelDef | nul
     }
   } else if (op === 2 && (pack.id === 'oneway' || pack.id === 'master')) {
     const pinches = findPinchCells(g, turnstiles);
-    if (pinches.length > 0 && rng.chance(0.55)) {
+    if (pinches.length > 0 && rng.chance(0.6)) {
       const p = rng.pick(pinches);
-      g[p.y][p.x] = rng.pick(p.preferred);
+      const ch = rng.pick(p.preferred);
+      if (isSensibleArrowSpot(g, p.x, p.y, ch)) g[p.y][p.x] = ch;
     } else {
       const x = rng.int(1, w - 2);
       const y = rng.int(1, h - 2);
       const ch = g[y][x];
       if (ONEWAY_CHARS.includes(ch)) {
-        g[y][x] = rng.chance(0.25) ? '.' : rng.pick(ONEWAY_CHARS);
+        const nextCh = rng.pick(ONEWAY_CHARS);
+        g[y][x] = rng.chance(0.3) || !isSensibleArrowSpot(g, x, y, nextCh) ? '.' : nextCh;
       } else if (ch === '.') {
-        g[y][x] = rng.pick(ONEWAY_CHARS);
+        const nextCh = rng.pick(ONEWAY_CHARS);
+        if (isSensibleArrowSpot(g, x, y, nextCh)) g[y][x] = nextCh;
       }
     }
   } else if (op === 3) {
@@ -690,6 +709,76 @@ function mutateLevel(rng: Rng, base: LevelDef, pack: PackConfig): LevelDef | nul
   }
 }
 
+/**
+ * Replays optimal solution to record which one-way tiles were crossed and
+ * which pits were actually filled, overhung, or swept over by turnstile arms.
+ */
+function traceUsedCells(level: LevelDef): {
+  crossedOneWays: Set<string>;
+  activePits: Set<string>;
+} {
+  const crossedOneWays = new Set<string>();
+  const activePits = new Set<string>();
+  const solved = solveLevel(level, { maxStates: 45_000 });
+  if (!solved.solvable || !solved.solution) return { crossedOneWays, activePits };
+
+  let state = parseLevel(level);
+  const markTurnstilePits = (st: GameState): void => {
+    for (const t of st.turnstiles) {
+      for (const a of t.arms) {
+        const ax = t.pivot.x + DIR_DELTA[a].x;
+        const ay = t.pivot.y + DIR_DELTA[a].y;
+        if (tileAt(st, { x: ax, y: ay }) === 'pit') activePits.add(`${ax},${ay}`);
+      }
+    }
+  };
+  markTurnstilePits(state);
+
+  for (const step of solved.solution) {
+    const active =
+      state.activePlayerIndex === step.playerIndex
+        ? state
+        : { ...state, activePlayerIndex: step.playerIndex };
+    const res = applyMove(active, step.dir);
+    for (const ev of res.events) {
+      if (ev.type === 'player_move') {
+        if (getOneWayDir(tileAt(active, ev.to)) !== null) {
+          crossedOneWays.add(`${ev.to.x},${ev.to.y}`);
+        }
+        if (ev.passThrough && getOneWayDir(tileAt(active, ev.passThrough)) !== null) {
+          crossedOneWays.add(`${ev.passThrough.x},${ev.passThrough.y}`);
+        }
+      } else if (ev.type === 'block_push') {
+        for (const c of ev.toCells) {
+          if (getOneWayDir(tileAt(active, c)) !== null) crossedOneWays.add(`${c.x},${c.y}`);
+          if (tileAt(active, c) === 'pit') activePits.add(`${c.x},${c.y}`);
+        }
+      } else if (ev.type === 'block_drop') {
+        for (const c of ev.cells) activePits.add(`${c.x},${c.y}`);
+      } else if (ev.type === 'turnstile_rotate') {
+        for (const a of ev.fromArms) {
+          const nextA = rotateDir(a, ev.rotation);
+          const corner = {
+            x: ev.pivot.x + DIR_DELTA[a].x + DIR_DELTA[nextA].x,
+            y: ev.pivot.y + DIR_DELTA[a].y + DIR_DELTA[nextA].y,
+          };
+          const dest = { x: ev.pivot.x + DIR_DELTA[nextA].x, y: ev.pivot.y + DIR_DELTA[nextA].y };
+          if (tileAt(active, corner) === 'pit') activePits.add(`${corner.x},${corner.y}`);
+          if (tileAt(active, dest) === 'pit') activePits.add(`${dest.x},${dest.y}`);
+        }
+      }
+    }
+    state = res.state;
+  }
+
+  return { crossedOneWays, activePits };
+}
+
+/**
+ * Strict Post-Generation Sculpting & Two-Sided Ablation Pruning:
+ * Eliminates every useless arrow, wall-impersonator arrow, unused pit, unused piece,
+ * and unreachable floor pocket so every single tile on screen serves a real purpose!
+ */
 function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
   let current = level;
   let solved = solveLevel(current, { maxStates });
@@ -730,26 +819,98 @@ function sculptAndPrune(level: LevelDef, maxStates = 45_000): LevelDef {
     }
   }
 
-  // 2. Prune non-essential one-way arrows (every surviving arrow strictly contributes!)
-  const g = cloneGrid(current.grid);
-  for (let y = 1; y < g.length - 1; y++) {
-    for (let x = 1; x < g[0].length - 1; x++) {
-      if (!ONEWAY_CHARS.includes(g[y][x])) continue;
-      const oldCh = g[y][x];
-      g[y][x] = '.';
-      const candidate: LevelDef = { ...current, grid: gridToStrings(g) };
-      const check = solveLevel(candidate, { maxStates: 20_000 });
-      const curMoves = solved.optimalMoves ?? 0;
-      if (check.solvable && check.optimalMoves !== null && check.optimalMoves >= curMoves) {
-        current = candidate;
-        solved = check;
-      } else {
-        g[y][x] = oldCh;
+  // 2. Two-Sided One-Way Arrow Pruning:
+  // Every arrow MUST be crossed, connect open spaces, AND fail replacement by BOTH '.' and '#'
+  {
+    const g = cloneGrid(current.grid);
+    const { crossedOneWays } = traceUsedCells(current);
+
+    for (let y = 1; y < g.length - 1; y++) {
+      for (let x = 1; x < g[0].length - 1; x++) {
+        const ch = g[y][x];
+        if (!ONEWAY_CHARS.includes(ch)) continue;
+        const curMoves = solved.optimalMoves ?? 0;
+
+        const isCrossed = crossedOneWays.has(`${x},${y}`);
+        const sensible = isSensibleArrowSpot(g, x, y, ch);
+
+        // Test replacing with floor '.'
+        g[y][x] = '.';
+        const asFloor = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        if (asFloor.solvable && asFloor.optimalMoves !== null && asFloor.optimalMoves >= curMoves) {
+          current = { ...current, grid: gridToStrings(g) };
+          solved = asFloor;
+          continue;
+        }
+
+        // Test replacing with solid wall '#' (catches fake wall-impersonator arrows!)
+        g[y][x] = '#';
+        const asWall = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        if (
+          asWall.solvable &&
+          asWall.optimalMoves !== null &&
+          asWall.optimalMoves === curMoves
+        ) {
+          current = { ...current, grid: gridToStrings(g) };
+          solved = asWall;
+          continue;
+        }
+
+        // If never crossed or pointing into a wall, force-clean to '#' (if solvable) or '.'
+        if (!isCrossed || !sensible) {
+          if (asWall.solvable && asWall.optimalMoves !== null) {
+            current = { ...current, grid: gridToStrings(g) };
+            solved = asWall;
+            continue;
+          }
+          g[y][x] = '.';
+          if (asFloor.solvable && asFloor.optimalMoves !== null) {
+            current = { ...current, grid: gridToStrings(g) };
+            solved = asFloor;
+            continue;
+          }
+        }
+
+        // Genuine two-sided essential valve -> keep!
+        g[y][x] = ch;
       }
     }
   }
 
-  // 3. Sculpt unreachable floor pockets into clean solid walls '#'
+  // 3. Clean up random unused pits '~' (never filled, never overhung, never swept by turnstile!)
+  {
+    const g = cloneGrid(current.grid);
+    const { activePits } = traceUsedCells(current);
+    for (let y = 1; y < g.length - 1; y++) {
+      for (let x = 1; x < g[0].length - 1; x++) {
+        if (g[y][x] !== '~') continue;
+        if (activePits.has(`${x},${y}`)) continue;
+        const curMoves = solved.optimalMoves ?? 0;
+
+        // First try replacing decorative pit with floor '.'
+        g[y][x] = '.';
+        const asFloor = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        if (asFloor.solvable && asFloor.optimalMoves === curMoves) {
+          current = { ...current, grid: gridToStrings(g) };
+          solved = asFloor;
+          continue;
+        }
+
+        // Otherwise replace non-interactive pit with clean solid wall '#'
+        g[y][x] = '#';
+        const asWall = solveLevel({ ...current, grid: gridToStrings(g) }, { maxStates: 20_000 });
+        if (asWall.solvable && asWall.optimalMoves === curMoves) {
+          current = { ...current, grid: gridToStrings(g) };
+          solved = asWall;
+          continue;
+        }
+
+        g[y][x] = '~';
+      }
+    }
+  }
+
+  // 4. Sculpt unreachable floor pockets into clean solid walls '#'
   const st = parseLevel(current);
   const visited = new Set<number>();
   const q: Pos[] = st.players.map((p) => p.pos);
@@ -824,23 +985,24 @@ function meetsPackCriteria(pack: PackConfig, a: PuzzleAnalysis): boolean {
   if (!a.solvable || a.exhausted) return false;
   if (a.optimalMoves < pack.minMoves || a.optimalMoves > pack.maxMoves) return false;
   if (a.unusedBlocks > 0 || a.unusedTurnstiles > 0) return false;
-  if (a.actionDensity < 0.22) return false;
+  if (a.actionDensity < 0.24) return false;
   if (a.statesExplored < 25) return false;
 
+  // Strictly forbid uncrossed/cosmetic one-way arrows in EVERY pack!
+  if (a.totalOneWayTiles > 0 && a.distinctOneWaysCrossed < a.totalOneWayTiles) {
+    return false;
+  }
+
   if (pack.id === 'gears') {
-    return a.linkedSpins >= 1 && a.linkEssential;
+    return a.linkedSpins >= 1 && a.linkEssential && a.totalOneWayTiles === 0;
   }
   if (pack.id === 'oneway') {
-    return a.oneWayEssential && (a.oneWayCrossings >= 1 || a.turnstileSpins >= 1 || a.blockDrops >= 1);
+    return a.oneWayEssential && a.distinctOneWaysCrossed >= 1;
   }
-  return (
-    a.forcedSwitches >= 1 &&
-    (a.linkEssential || a.oneWayEssential || (a.linkedSpins >= 1 && a.oneWayCrossings >= 1))
-  );
+  return a.forcedSwitches >= 1 && (a.linkEssential || a.oneWayEssential);
 }
 
 function getNicheKey(a: PuzzleAnalysis, lineage: number): string {
-  // Include lineage bucket so MAP-Elites preserves diverse independent topologies!
   const moveBucket = Math.floor(a.optimalMoves / 4);
   const mechSig = [
     a.blockDrops > 0 ? 'B' : '',
@@ -876,34 +1038,42 @@ function generatePack(pack: PackConfig): ArchiveEntry[] {
     if (!candidate) continue;
 
     const fast = analyzeLevel(candidate, { maxStates: 8_000, checkEssentiality: false });
-    if (!fast.solvable || fast.optimalMoves < pack.minMoves - 2 || fast.optimalMoves > pack.maxMoves + 4) {
+    if (
+      !fast.solvable ||
+      fast.optimalMoves < pack.minMoves - 2 ||
+      fast.optimalMoves > pack.maxMoves + 4
+    ) {
       continue;
     }
 
-    if (fast.interestingness >= 36 && fast.unusedBlocks === 0 && fast.unusedTurnstiles === 0) {
+    if (fast.interestingness >= 34 && fast.unusedBlocks === 0 && fast.unusedTurnstiles === 0) {
       pool.push({ level: candidate, lineage });
-      if (pool.length > 80) {
+      if (pool.length > 90) {
         pool.splice(rng.int(0, pool.length - 1), 1);
       }
     }
 
-    // Only run essentiality check when the candidate actually contains the pack's signature mechanic
     if (pack.id === 'gears' && fast.linkedSpins === 0) continue;
-    if (pack.id === 'oneway' && !candidate.grid.some((r) => /[><^v]/.test(r))) continue;
+    if (pack.id === 'oneway' && fast.distinctOneWaysCrossed === 0) continue;
     if (pack.id === 'master' && fast.forcedSwitches === 0) continue;
 
-    const full = analyzeLevel(candidate, { maxStates: 15_000, checkEssentiality: true });
+    // Pre-sculpt before checking strict essentiality so spurious arrows don't disqualify great seeds
+    const quickPruned =
+      fast.totalOneWayTiles > fast.distinctOneWaysCrossed
+        ? sculptAndPrune(candidate, 12_000)
+        : candidate;
+
+    const full = analyzeLevel(quickPruned, { maxStates: 15_000, checkEssentiality: true });
     if (!meetsPackCriteria(pack, full)) continue;
 
     const niche = getNicheKey(full, lineage);
     const existing = archive.get(niche);
     if (!existing || full.interestingness > existing.analysis.interestingness) {
-      archive.set(niche, { level: candidate, analysis: full, lineage });
-      pool.push({ level: candidate, lineage });
+      archive.set(niche, { level: quickPruned, analysis: full, lineage });
+      pool.push({ level: quickPruned, lineage });
     }
   }
 
-  // Pick at most ONE winner per lineage -> 100% structurally distinct puzzles!
   const ranked = [...archive.values()].sort(
     (a, b) => b.analysis.interestingness - a.analysis.interestingness,
   );
@@ -928,7 +1098,6 @@ function generatePack(pack: PackConfig): ArchiveEntry[] {
     curated.push({ level: sculpted, analysis: verified, lineage: entry.lineage });
   }
 
-  // Sort strictly by estimated difficulty ascending (tie-break by optimalMoves)
   curated.sort((a, b) =>
     a.analysis.difficulty !== b.analysis.difficulty
       ? a.analysis.difficulty - b.analysis.difficulty
@@ -1011,7 +1180,7 @@ function main(): void {
     console.log(`✨ Wrote ${entries.length} level(s) -> src/levels/generated/${pack.fileName}`);
     for (const { level, analysis } of entries) {
       console.log(
-        `   [${level.id}] ${level.name.padEnd(16)} | Diff ${String(level.difficulty).padStart(2)} | Par ${String(level.par).padStart(2)} | Score ${analysis.interestingness.toFixed(1).padStart(5)} | States ${String(analysis.statesExplored).padStart(5)} | Sym ${Math.round(analysis.symmetryScore * 100)}%`,
+        `   [${level.id}] ${level.name.padEnd(16)} | Diff ${String(level.difficulty).padStart(2)} | Par ${String(level.par).padStart(2)} | Score ${analysis.interestingness.toFixed(1).padStart(5)} | States ${String(analysis.statesExplored).padStart(5)} | CrossedArrows ${analysis.distinctOneWaysCrossed}/${analysis.totalOneWayTiles}`,
       );
     }
   }
