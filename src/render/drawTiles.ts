@@ -241,7 +241,7 @@ export function drawGroundLayer(
           ctx.fillStyle = 'rgba(255, 246, 224, 0.32)';
           ctx.fillRect(px + pad + 3, py + pad + 2, ts - pad * 2 - 6, 2);
         } else if (tile === 'exit') {
-          drawExitStairs(ctx, px, py, ts, theme, timeSec);
+          drawExitPlanter(ctx, px, py, ts, theme, timeSec);
         } else {
           const oneWayDir = getOneWayDir(tile);
           if (oneWayDir) {
@@ -269,7 +269,7 @@ export function drawGroundLayer(
   ctx.restore();
 }
 
-function drawExitStairs(
+function drawExitPlanter(
   ctx: CanvasRenderingContext2D,
   px: number,
   py: number,
@@ -277,49 +277,174 @@ function drawExitStairs(
   theme: WorldTheme,
   timeSec: number,
 ): void {
-  const pad = ts * 0.09;
-  const inner = ts - pad * 2;
-  const pulse = 0.68 + 0.32 * Math.sin(timeSec * 3.1);
+  const cx = px + ts * 0.5;
+  const cy = py + ts * 0.5;
+  const outerR = ts * 0.41;
+  const innerR = ts * 0.285;
+  const ink = '#4a3525';
+  const strokeW = Math.max(1.8, ts * 0.048);
+  const pulse = 0.72 + 0.28 * Math.sin(timeSec * 2.8);
 
-  const glow = ctx.createRadialGradient(
-    px + ts * 0.5,
-    py + ts * 0.5,
-    ts * 0.08,
-    px + ts * 0.5,
-    py + ts * 0.5,
-    ts * 0.64,
-  );
+  // 1. Warm sunlit halo inviting the sprout home
+  const glow = ctx.createRadialGradient(cx, cy, ts * 0.08, cx, cy, ts * 0.62);
   glow.addColorStop(0, theme.exitGlow);
-  glow.addColorStop(1, 'rgba(255, 220, 120, 0)');
+  glow.addColorStop(1, 'rgba(255, 224, 128, 0)');
   ctx.save();
   ctx.globalAlpha = pulse;
   ctx.fillStyle = glow;
   ctx.fillRect(px - ts * 0.14, py - ts * 0.14, ts * 1.28, ts * 1.28);
   ctx.restore();
 
-  ctx.fillStyle = theme.exitBase;
-  roundedRectPath(ctx, px + pad, py + pad, inner, inner, 6);
+  ctx.save();
+
+  // 2. Soft grounded shadow beneath the terracotta rim (matches 2.5D south-facing depth)
+  ctx.fillStyle = 'rgba(56, 36, 20, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + ts * 0.06, outerR * 1.03, outerR * 0.96, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const steps = 4;
-  const stepH = (inner - 5) / steps;
-  for (let i = 0; i < steps; i++) {
-    const shade = 1 - i * 0.16;
-    ctx.fillStyle = theme.exitStep;
-    ctx.save();
-    ctx.globalAlpha = shade;
-    const sx = px + pad + 3 + i * (inner * 0.075);
-    const sw = inner - 6 - i * (inner * 0.075);
-    const sy = py + pad + 2.5 + i * stepH;
-    roundedRectPath(ctx, sx, sy, sw, Math.max(2.5, stepH - 2), 2);
+  // 3. Sculpted terracotta planter rim
+  const rimGrad = ctx.createLinearGradient(cx - outerR, cy - outerR, cx + outerR, cy + outerR);
+  rimGrad.addColorStop(0, '#e89062');
+  rimGrad.addColorStop(0.55, '#d47044');
+  rimGrad.addColorStop(1, '#b1532d');
+  ctx.fillStyle = rimGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = strokeW;
+  ctx.stroke();
+
+  // Subtle sunlit highlight arc on upper-left rim
+  ctx.strokeStyle = 'rgba(255, 232, 204, 0.58)';
+  ctx.lineWidth = Math.max(1.4, ts * 0.042);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR - strokeW * 1.15, Math.PI * 1.08, Math.PI * 1.62);
+  ctx.stroke();
+
+  // 4. Recessed dark garden soil interior
+  const soilGrad = ctx.createRadialGradient(
+    cx,
+    cy + innerR * 0.18,
+    innerR * 0.12,
+    cx,
+    cy,
+    innerR,
+  );
+  soilGrad.addColorStop(0, '#6c4930');
+  soilGrad.addColorStop(0.7, '#4d321f');
+  soilGrad.addColorStop(1, '#362113');
+  ctx.fillStyle = soilGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner northern lip shadow for true top-down recess depth
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(24, 13, 6, 0.42)';
+  ctx.lineWidth = Math.max(2.2, ts * 0.075);
+  ctx.beginPath();
+  ctx.arc(cx, cy + ts * 0.055, innerR, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.stroke();
+
+  // Tiny warm soil texture crumbs
+  ctx.fillStyle = 'rgba(138, 96, 62, 0.55)';
+  const specks: readonly [number, number, number][] = [
+    [-0.14, 0.1, 0.03],
+    [0.13, 0.13, 0.026],
+    [-0.08, -0.14, 0.024],
+    [0.14, -0.09, 0.028],
+    [0.02, 0.18, 0.024],
+  ];
+  for (const [dx, dy, r] of specks) {
+    ctx.beginPath();
+    ctx.arc(cx + ts * dx, cy + ts * dy, Math.max(1, ts * r), 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
+  }
+  ctx.restore();
+
+  // Hand-inked inner rim edge
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = Math.max(1.3, ts * 0.035);
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 5. Cozy golden-green sprout emblem nestled in the soil
+  const bob = Math.sin(timeSec * 3.1) * ts * 0.014;
+  const leafScale = 0.96 + 0.05 * Math.sin(timeSec * 3.1);
+  ctx.save();
+  ctx.translate(cx, cy + ts * 0.015 + bob);
+  ctx.scale(leafScale, leafScale);
+
+  // Soft golden bed glow under the leaves
+  const emblemGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, innerR * 0.72);
+  emblemGlow.addColorStop(0, 'rgba(255, 232, 138, 0.46)');
+  emblemGlow.addColorStop(1, 'rgba(255, 232, 138, 0)');
+  ctx.fillStyle = emblemGlow;
+  ctx.beginPath();
+  ctx.arc(0, 0, innerR * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+
+  const leafRx = ts * 0.105;
+  const leafRy = ts * 0.058;
+  const leafStroke = Math.max(1.2, ts * 0.032);
+
+  // Left leaf
+  ctx.save();
+  ctx.translate(-ts * 0.072, -ts * 0.015);
+  ctx.rotate(-0.52);
+  ctx.fillStyle = '#8ad662';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = leafStroke;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, leafRx, leafRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Right leaf
+  ctx.save();
+  ctx.translate(ts * 0.072, -ts * 0.015);
+  ctx.rotate(0.52);
+  ctx.fillStyle = '#a8e474';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = leafStroke;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, leafRx, leafRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Tiny center bud dot
+  ctx.fillStyle = '#ffe484';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = Math.max(1, ts * 0.026);
+  ctx.beginPath();
+  ctx.arc(0, ts * 0.03, Math.max(2, ts * 0.042), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // 6. Gentle sunlit sparkles drifting around the rim
+  for (let i = 0; i < 3; i++) {
+    const angle = timeSec * 0.75 + i * ((Math.PI * 2) / 3);
+    const sparkR = outerR * 0.86;
+    const sx = cx + Math.cos(angle) * sparkR;
+    const sy = cy + Math.sin(angle) * sparkR;
+    const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(timeSec * 3.8 + i * 2.1));
+    ctx.fillStyle = `rgba(255, 240, 168, ${twinkle * 0.88})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(1.2, ts * 0.032) * (0.75 + 0.3 * twinkle), 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  ctx.strokeStyle = theme.exitStep;
-  ctx.lineWidth = 2.2;
-  roundedRectPath(ctx, px + pad, py + pad, inner, inner, 6);
-  ctx.stroke();
+  ctx.restore();
 }
 
 function drawOneWayTile(
