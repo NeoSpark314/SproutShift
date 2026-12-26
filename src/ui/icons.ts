@@ -55,6 +55,22 @@ export const ICONS = {
   play: `<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
     <path d="M7.5 4.8c0-1.1 1.2-1.8 2.2-1.2l10.2 6.2c.9.5.9 1.9 0 2.4L9.7 18.4c-1 .6-2.2-.1-2.2-1.2z"/>
   </svg>`,
+
+  trash: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4.5 7h15"/>
+    <path d="M9.5 7V4.8c0-.7.6-1.3 1.3-1.3h2.4c.7 0 1.3.6 1.3 1.3V7"/>
+    <path d="M6.8 7l1 12.2c.1.9.8 1.6 1.7 1.6h5c.9 0 1.6-.7 1.7-1.6l1-12.2"/>
+    <path d="M10.2 11.2v5.6M13.8 11.2v5.6"/>
+  </svg>`,
+
+  skipNext: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 6.2l8.2 5.8L6 17.8z" fill="currentColor" fill-opacity="0.22"/>
+    <path d="M17.5 6.5v11"/>
+  </svg>`,
+
+  check: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M5 12.5l4.8 4.8L19 7.5"/>
+  </svg>`,
 } as const;
 
 /**

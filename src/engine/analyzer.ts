@@ -567,18 +567,19 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
   const moveSweetSpot =
     optimalMoves < 8
       ? optimalMoves * 1.2
-      : optimalMoves <= 34
-        ? 14 + (optimalMoves - 8) * 0.75
-        : Math.max(10, 33 - (optimalMoves - 34) * 0.9);
+      : optimalMoves <= 50
+        ? 14 + (optimalMoves - 8) * 0.65
+        : Math.max(18, 41.3 - (optimalMoves - 50) * 0.7);
 
   const distinctLinkGroupsUsed = usedLinkGroups.size;
   let interestingness =
     moveSweetSpot +
     actionDensity * 30 +
     Math.min(18, logStates * 1.45) +
+    Math.min(12, blockDrops * 4) +
     multiDirBlocks * 10 +
     multiSpinTurnstiles * 9 +
-    Math.min(12, overhangEvents * 4) +
+    Math.min(14, overhangEvents * 4.5) +
     Math.min(14, linkedSpins * 4.5) +
     (distinctLinkGroupsUsed >= 2 ? 16 : 0) +
     Math.min(10, revolvingPasses * 3.5) +

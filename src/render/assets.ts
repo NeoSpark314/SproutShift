@@ -38,11 +38,11 @@ class AssetCache {
   }
 
   preloadMenuAssets(): void {
-    this.getImage('bg-foundry.webp');
+    this.getImage('bg-courtyard.webp');
+    this.getImage('world-legacy.webp');
     this.getImage('world-gears.webp');
     this.getImage('world-oneway.webp');
     this.getImage('world-vault.webp');
-    this.getImage('world-legacy.webp');
   }
 
   private getImage(file: string): HTMLImageElement | null {

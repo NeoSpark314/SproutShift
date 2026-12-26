@@ -31,7 +31,77 @@ export function makeRoomSkeleton(
     g.push(row);
   }
 
-  // 1. Tall / Square Portrait-Friendly Architectural Templates (9x8, 10x8, 10x9, 11x9)
+  // 0. Large Multi-Chamber Templates (12x8, 13x8, 14x7, 14x8, 12x9, 11x9)
+  if (tier === 'large') {
+    const macro = rng.int(0, 3);
+    if (macro === 0) {
+      // Three-chamber grand hall with double dividers
+      const d1 = Math.floor(w / 3);
+      const d2 = w - 1 - d1;
+      for (let y = 1; y < h - 1; y++) {
+        g[y][d1] = '#';
+        g[y][d2] = '#';
+      }
+      if (pack.id === 'gears' || (pack.id === 'master' && rng.chance(0.5))) {
+        const midY = Math.floor(h / 2);
+        for (let dy = -1; dy <= 1; dy++) {
+          g[midY + dy][d1] = '.';
+          g[midY + dy][d2] = '.';
+        }
+      } else {
+        g[1][d1] = '.';
+        g[h - 2][d1] = '.';
+        g[1][d2] = '.';
+        g[h - 2][d2] = '.';
+      }
+      return g;
+    } else if (macro === 1) {
+      // Quad-chamber cross with corner portals
+      const midX = Math.floor(w / 2);
+      const midY = Math.floor(h / 2);
+      for (let y = 1; y < h - 1; y++) g[y][midX] = '#';
+      for (let x = 1; x < w - 1; x++) g[midY][x] = '#';
+      g[1][midX] = '.';
+      g[h - 2][midX] = '.';
+      g[midY][2] = '.';
+      g[midY][w - 3] = '.';
+      return g;
+    } else if (macro === 2) {
+      // Courtyard ring around a central sanctum
+      const rx1 = 3;
+      const rx2 = w - 4;
+      const ry1 = 2;
+      const ry2 = h - 3;
+      for (let x = rx1; x <= rx2; x++) {
+        g[ry1][x] = '#';
+        g[ry2][x] = '#';
+      }
+      for (let y = ry1; y <= ry2; y++) {
+        g[y][rx1] = '#';
+        g[y][rx2] = '#';
+      }
+      const midX = Math.floor(w / 2);
+      const midY = Math.floor(h / 2);
+      g[ry1][midX] = '.';
+      g[ry2][midX] = '.';
+      g[midY][rx1] = '.';
+      g[midY][rx2] = '.';
+      return g;
+    } else {
+      // Split-level terraced gallery with pillars
+      const midY = Math.floor(h / 2);
+      for (let x = 2; x < w - 2; x++) {
+        if (x !== Math.floor(w / 3) && x !== w - 1 - Math.floor(w / 3)) {
+          g[midY][x] = '#';
+        }
+      }
+      g[2][Math.floor(w / 2)] = '#';
+      g[h - 3][Math.floor(w / 2)] = '#';
+      return g;
+    }
+  }
+
+  // 1. Tall / Square Portrait-Friendly Architectural Templates (9x8, 10x8, 10x9, 11x8)
   if (tier === 'tall') {
     const macro = rng.int(0, 2);
     if (macro === 0) {
@@ -220,31 +290,74 @@ export function findPinchCells(
   return result;
 }
 
+type ShapeOffsets = readonly (readonly [number, number])[];
+
+const POLYOMINO_SHAPES: readonly ShapeOffsets[] = [
+  [[0, 0], [1, 0]], // 2x1 horizontal beam
+  [[0, 0], [0, 1]], // 1x2 vertical beam
+  [[0, 0], [1, 0], [2, 0]], // 3x1 long timber
+  [[0, 0], [0, 1], [0, 2]], // 1x3 tall timber
+  [[0, 0], [1, 0], [0, 1], [1, 1]], // 2x2 big square
+  [[0, 0], [1, 0], [0, 1]], // L-shape (TL)
+  [[0, 0], [1, 0], [1, 1]], // L-shape (TR)
+];
+
+function tryPlaceShape(
+  g: string[][],
+  w: number,
+  h: number,
+  turnstiles: readonly TurnstileDef[],
+  shape: ShapeOffsets,
+  char: string,
+  ox: number,
+  oy: number,
+): boolean {
+  for (const [dx, dy] of shape) {
+    const x = ox + dx;
+    const y = oy + dy;
+    if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1) return false;
+    if (!isFreeForEntity(g, x, y, turnstiles)) return false;
+  }
+  for (const [dx, dy] of shape) {
+    g[oy + dy][ox + dx] = char;
+  }
+  return true;
+}
+
 export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
   const tierRoll = rng.next();
-  const tier: SizeTier = tierRoll < 0.34 ? 'compact' : tierRoll < 0.67 ? 'tall' : 'wide';
+  const tier: SizeTier =
+    tierRoll < 0.24 ? 'compact' : tierRoll < 0.48 ? 'tall' : tierRoll < 0.72 ? 'wide' : 'large';
 
   const sizes: readonly [number, number][] =
-    tier === 'tall'
+    tier === 'large'
       ? [
-          [9, 8],
-          [10, 8],
-          [10, 9],
-          [11, 8],
+          [12, 8],
+          [13, 8],
+          [14, 7],
+          [14, 8],
+          [12, 9],
           [11, 9],
         ]
-      : tier === 'wide'
+      : tier === 'tall'
         ? [
-            [11, 7],
-            [12, 7],
-            [13, 7],
+            [9, 8],
+            [10, 8],
+            [10, 9],
+            [11, 8],
           ]
-        : [
-            [9, 5],
-            [10, 5],
-            [9, 6],
-            [10, 6],
-          ];
+        : tier === 'wide'
+          ? [
+              [11, 7],
+              [12, 7],
+              [13, 7],
+            ]
+          : [
+              [9, 5],
+              [10, 5],
+              [9, 6],
+              [10, 6],
+            ];
   const [w, h] = rng.pick(sizes);
   const g = makeRoomSkeleton(rng, w, h, tier, pack);
   const turnstiles: TurnstileDef[] = [];
@@ -294,7 +407,7 @@ export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | nu
   };
 
   if (pack.id === 'gears') {
-    const dualGroups = tier !== 'compact' && rng.chance(0.4);
+    const dualGroups = tier === 'large' ? rng.chance(0.65) : tier !== 'compact' && rng.chance(0.4);
     if (tier === 'tall') {
       const midX = Math.floor(w / 2);
       const r1 = Math.floor(h / 3);
@@ -314,7 +427,7 @@ export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | nu
         tryPlaceTurnstile(midX, r1, rng.pick(ARM_SHAPES.slice(0, 14)), 1);
         tryPlaceTurnstile(midX, r2, rng.pick(ARM_SHAPES.slice(0, 14)), 1);
       }
-    } else if (tier === 'wide') {
+    } else if (tier === 'wide' || tier === 'large') {
       const py = Math.floor(h / 2);
       const p1x = Math.floor(w / 3);
       const p2x = w - 1 - p1x;
@@ -344,19 +457,21 @@ export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | nu
       tryPlaceTurnstile(p2x, py, rng.pick(ARM_SHAPES.slice(0, 14)), 1);
     }
   } else if (pack.id === 'oneway') {
-    const tsCount = rng.int(1, 2);
+    const tsCount = tier === 'large' ? rng.int(2, 3) : rng.int(1, 2);
     for (let i = 0; i < tsCount; i++) {
       const px =
         i === 0
           ? rng.int(2, Math.max(2, Math.floor(w / 2) - 1))
-          : rng.int(Math.min(w - 3, Math.floor(w / 2) + 1), w - 3);
+          : i === 1
+            ? rng.int(Math.min(w - 3, Math.floor(w / 2) + 1), w - 3)
+            : rng.int(3, Math.max(3, w - 4));
       const py = h === 5 ? 2 : rng.int(2, h - 3);
       if (g[py][px] === '.') {
         tryPlaceTurnstile(px, py, rng.pick(ARM_SHAPES.slice(4, 14)));
       }
     }
   } else {
-    const dualGroups = tier !== 'compact' && rng.chance(0.35);
+    const dualGroups = tier === 'large' ? rng.chance(0.55) : tier !== 'compact' && rng.chance(0.35);
     if (dualGroups) {
       g[2][2] = '.';
       g[h - 3][w - 3] = '.';
@@ -385,50 +500,98 @@ export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | nu
     }
   }
 
-  const wantBlocks = pack.id === 'gears' ? rng.chance(0.55) : rng.chance(0.8);
-  const blockLetters = ['A', 'B'];
+  const wantBlocks =
+    tier === 'large'
+      ? rng.chance(0.88)
+      : pack.id === 'gears'
+        ? rng.chance(0.65)
+        : rng.chance(0.82);
+  const blockLetters = tier === 'compact' ? ['A', 'B'] : ['A', 'B', 'C'];
   let bIdx = 0;
 
   if (wantBlocks) {
-    const useBeam = rng.chance(0.38);
-    if (useBeam && exitX >= 4) {
-      const pitY = exitY;
-      const pitX = exitX - 2;
-      if (
-        pitX >= 2 &&
-        isFreeForEntity(g, pitX, pitY, turnstiles) &&
-        isFreeForEntity(g, pitX + 1, pitY, turnstiles)
-      ) {
-        g[pitY][pitX] = '~';
-        g[pitY][pitX + 1] = '~';
-        for (let tries = 0; tries < 25; tries++) {
-          const bx = rng.int(1, w - 4);
+    // On larger boards, frequently include a multi-tile polyomino (2x1, 1x2, 3x1, 2x2, or L-shape)
+    const useLargeShape =
+      tier === 'large' ? rng.chance(0.72) : tier !== 'compact' ? rng.chance(0.55) : rng.chance(0.35);
+
+    if (useLargeShape && bIdx < blockLetters.length) {
+      const allowedShapes =
+        tier === 'compact'
+          ? POLYOMINO_SHAPES.slice(0, 2)
+          : tier === 'large'
+            ? POLYOMINO_SHAPES
+            : POLYOMINO_SHAPES.slice(0, 6);
+      const shape = rng.pick(allowedShapes);
+
+      // Place a matching pit cluster first (preferring near exit or mid-board choke)
+      let pitPlaced = false;
+      const preferPitSpots: Array<[number, number]> = [];
+      if (!loopExit && exitX >= 4) {
+        preferPitSpots.push([exitX - 2, exitY], [exitX - 3, exitY], [exitX - 2, Math.max(1, exitY - 1)]);
+      }
+      for (const [px, py] of preferPitSpots) {
+        if (tryPlaceShape(g, w, h, turnstiles, shape, '~', px, py)) {
+          pitPlaced = true;
+          break;
+        }
+      }
+      for (let tries = 0; tries < 22 && !pitPlaced; tries++) {
+        const px = rng.int(2, w - 3);
+        const py = rng.int(1, h - 2);
+        if (tryPlaceShape(g, w, h, turnstiles, shape, '~', px, py)) {
+          pitPlaced = true;
+        }
+      }
+
+      if (pitPlaced) {
+        const letter = blockLetters[bIdx];
+        for (let tries = 0; tries < 32; tries++) {
+          const bx = rng.int(1, w - 3);
           const by = rng.int(1, h - 2);
-          if (
-            isFreeForEntity(g, bx, by, turnstiles) &&
-            isFreeForEntity(g, bx + 1, by, turnstiles)
-          ) {
-            const letter = blockLetters[bIdx++];
-            g[by][bx] = letter;
-            g[by][bx + 1] = letter;
+          if (tryPlaceShape(g, w, h, turnstiles, shape, letter, bx, by)) {
+            bIdx++;
             break;
           }
         }
       }
-    } else {
-      const pitCount = rng.int(1, 2);
-      for (let p = 0; p < pitCount && bIdx < blockLetters.length; p++) {
-        const px = p === 0 && !loopExit && rng.chance(0.7) ? Math.max(1, exitX - 1) : rng.int(2, w - 3);
-        const py = p === 0 && rng.chance(0.7) ? exitY : rng.int(1, h - 2);
-        if (!isFreeForEntity(g, px, py, turnstiles)) continue;
-        g[py][px] = '~';
-        for (let tries = 0; tries < 25; tries++) {
-          const bx = rng.int(1, w - 3);
-          const by = rng.int(1, h - 2);
-          if (isFreeForEntity(g, bx, by, turnstiles)) {
-            g[by][bx] = blockLetters[bIdx++];
-            break;
-          }
+    }
+
+    // Add 1-2 additional companion blocks (single stones or 2-tile beams) on larger boards
+    const extraTarget =
+      tier === 'large'
+        ? rng.int(1, 2)
+        : tier !== 'compact'
+          ? rng.int(1, 2)
+          : bIdx === 0
+            ? rng.int(1, 2)
+            : 0;
+
+    for (let p = 0; p < extraTarget && bIdx < blockLetters.length; p++) {
+      const useExtraBeam = tier === 'large' && rng.chance(0.4);
+      const extraShape: ShapeOffsets = useExtraBeam
+        ? rng.pick(POLYOMINO_SHAPES.slice(0, 2))
+        : [[0, 0]];
+
+      let pitPlaced = false;
+      if (p === 0 && bIdx === 0 && !loopExit && rng.chance(0.65)) {
+        pitPlaced = tryPlaceShape(g, w, h, turnstiles, extraShape, '~', Math.max(1, exitX - 1), exitY);
+      }
+      for (let tries = 0; tries < 20 && !pitPlaced; tries++) {
+        const px = rng.int(2, w - 3);
+        const py = rng.int(1, h - 2);
+        if (tryPlaceShape(g, w, h, turnstiles, extraShape, '~', px, py)) {
+          pitPlaced = true;
+        }
+      }
+      if (!pitPlaced) continue;
+
+      const letter = blockLetters[bIdx];
+      for (let tries = 0; tries < 25; tries++) {
+        const bx = rng.int(1, w - 3);
+        const by = rng.int(1, h - 2);
+        if (tryPlaceShape(g, w, h, turnstiles, extraShape, letter, bx, by)) {
+          bIdx++;
+          break;
         }
       }
     }

@@ -88,7 +88,7 @@ export function runSearchShard(
     if (hasWalkOnlyBypass(candidate)) continue;
 
     const fast = analyzeLevel(candidate, {
-      maxStates: 8_000,
+      maxStates: 12_000,
       maxMoves: pack.maxMoves + 4,
       checkEssentiality: false,
     });
@@ -117,7 +117,7 @@ export function runSearchShard(
         : candidate;
 
     const full = analyzeLevel(quickPruned, {
-      maxStates: 15_000,
+      maxStates: 24_000,
       maxMoves: pack.maxMoves,
       checkEssentiality: true,
     });

@@ -3,11 +3,18 @@ import { computeStars, summarizeWorldStars } from '../engine/scoring.ts';
 import { LevelDef } from '../engine/types.ts';
 import { ALL_LEVELS, WORLD_PACKS, WorldPack, WorldPackId } from '../levels/index.ts';
 import { assetCache, WORLD_BOX_ASSETS } from '../render/assets.ts';
-import { loadProgress, resetAllProgress, SaveData, saveProgress } from '../storage/progress.ts';
+import {
+  computeLevelHash,
+  getLevelProgress,
+  loadProgress,
+  resetAllProgress,
+  SaveData,
+  saveProgress,
+} from '../storage/progress.ts';
 import { ICONS, starRowHtml, starSvg } from './icons.ts';
 
 export interface MenuViewCallbacks {
-  onPlayLevel: (level: LevelDef) => void;
+  onPlayLevel: (level: LevelDef, opts?: { fromPicker?: boolean }) => void;
   onOpenEditor: (initialLevel: LevelDef) => void;
 }
 
@@ -100,6 +107,10 @@ export class MenuView {
       } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         this.shiftBox(-1);
       } else if (e.code === 'Enter' || e.code === 'Space') {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest('button, a, input, select')) {
+          return;
+        }
         e.preventDefault();
         const pack = WORLD_PACKS[this.activePackIdx];
         if (pack) {
@@ -143,14 +154,16 @@ export class MenuView {
   }
 
   private getResumeForPack(pack: WorldPack): { level: LevelDef; index: number; isResume: boolean } {
-    const savedId = this.saveData.lastLevelByWorld[pack.id];
-    if (savedId) {
-      const idx = pack.levels.findIndex((l) => l.id === savedId);
+    const savedHash = this.saveData.lastLevelByWorld[pack.id];
+    if (savedHash) {
+      const idx = pack.levels.findIndex((l) => computeLevelHash(l) === savedHash);
       if (idx >= 0) {
         return { level: pack.levels[idx], index: idx, isResume: true };
       }
     }
-    const firstUnsolvedIdx = pack.levels.findIndex((l) => !this.saveData.levels[l.id]?.completed);
+    const firstUnsolvedIdx = pack.levels.findIndex(
+      (l) => !getLevelProgress(this.saveData, l)?.completed,
+    );
     if (firstUnsolvedIdx >= 0) {
       return {
         level: pack.levels[firstUnsolvedIdx],
@@ -274,7 +287,7 @@ export class MenuView {
   }
 
   private buildWorldBoxHtml(pack: WorldPack, idx: number, position: 'prev' | 'active' | 'next'): string {
-    const summary = summarizeWorldStars(pack.levels, this.saveData.levels);
+    const summary = summarizeWorldStars(pack.levels, this.saveData.levels, computeLevelHash);
     const resume = this.getResumeForPack(pack);
     const artUrl = WORLD_BOX_ASSETS[pack.id] ?? '';
 
@@ -338,7 +351,7 @@ export class MenuView {
     if (!layer) return;
 
     const hasProgress = this.hasAnyProgress();
-    const totalSummary = summarizeWorldStars(ALL_LEVELS, this.saveData.levels);
+    const totalSummary = summarizeWorldStars(ALL_LEVELS, this.saveData.levels, computeLevelHash);
 
     const n = WORLD_PACKS.length;
     const prevIdx = (this.activePackIdx - 1 + n) % n;
@@ -378,7 +391,7 @@ export class MenuView {
           ${
             hasProgress
               ? `<button class="wood-btn ${this.confirmReset ? 'wood-btn-danger-wide' : 'wood-btn-round'}" data-action="reset" title="Reset All Progress" aria-label="Reset All Progress">
-                  ${this.confirmReset ? 'Reset all?' : ICONS.reset}
+                  ${this.confirmReset ? 'Reset all?' : ICONS.trash}
                 </button>`
               : ''
           }
@@ -536,7 +549,7 @@ export class MenuView {
           const found = pickerPack.levels.find((l) => l.id === btn.dataset.levelId);
           if (found) {
             this.audio.playSwitch();
-            this.callbacks.onPlayLevel(found);
+            this.callbacks.onPlayLevel(found, { fromPicker: true });
           }
         });
       });
@@ -545,11 +558,11 @@ export class MenuView {
 
   private buildPickerModalHtml(pack: WorldPack): string {
     const resumeId = this.getResumeForPack(pack).level.id;
-    const summary = summarizeWorldStars(pack.levels, this.saveData.levels);
+    const summary = summarizeWorldStars(pack.levels, this.saveData.levels, computeLevelHash);
 
     const tilesHtml = pack.levels
       .map((lvl, idx) => {
-        const prog = this.saveData.levels[lvl.id];
+        const prog = getLevelProgress(this.saveData, lvl);
         const stars = prog?.completed ? computeStars(prog.bestMoves, lvl.par) : 0;
         const isCurrent = lvl.id === resumeId;
         const parMeta = prog?.completed

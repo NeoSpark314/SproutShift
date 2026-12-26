@@ -6,7 +6,7 @@ import {
 } from '../../src/engine/types.ts';
 
 export type PackId = 'gears' | 'oneway' | 'master';
-export type SizeTier = 'compact' | 'tall' | 'wide';
+export type SizeTier = 'compact' | 'tall' | 'wide' | 'large';
 
 export interface PackConfig {
   readonly id: PackId;
@@ -31,9 +31,9 @@ export const PACKS: readonly PackConfig[] = [
     exportName: 'GENERATED_GEARS_LEVELS',
     targetCount: 12,
     minMoves: 10,
-    maxMoves: 46,
-    iterations: 4800,
-    seed: 314265,
+    maxMoves: 56,
+    iterations: 9000,
+    seed: 414265,
     names: [
       'Coupled Shaft',
       'Teal Twin',
@@ -57,9 +57,9 @@ export const PACKS: readonly PackConfig[] = [
     exportName: 'GENERATED_ONEWAY_LEVELS',
     targetCount: 12,
     minMoves: 10,
-    maxMoves: 46,
-    iterations: 78000,
-    seed: 271888,
+    maxMoves: 56,
+    iterations: 90000,
+    seed: 371888,
     names: [
       'Slipstream',
       'Diode Gate',
@@ -83,9 +83,9 @@ export const PACKS: readonly PackConfig[] = [
     exportName: 'GENERATED_MASTER_LEVELS',
     targetCount: 12,
     minMoves: 14,
-    maxMoves: 50,
-    iterations: 9500,
-    seed: 161899,
+    maxMoves: 62,
+    iterations: 15000,
+    seed: 261899,
     names: [
       'Split Valve',
       'Twin Current',
@@ -158,6 +158,7 @@ export function gridToStrings(chars: string[][]): string[] {
 export function classifySizeTier(level: LevelDef): SizeTier {
   const w = level.grid[0].length;
   const h = level.grid.length;
+  if (w * h >= 96) return 'large';
   if (h >= 8) return 'tall';
   if (w >= 11 && h >= 7) return 'wide';
   return 'compact';

@@ -116,22 +116,22 @@ function packFromWorld(
 }
 
 export const WORLD_PACKS: readonly WorldPack[] = [
-  packFromWorld(5, '#2db7c7', GENERATED_GEARS_LEVELS),
-  packFromWorld(6, '#57b887', GENERATED_ONEWAY_LEVELS),
-  packFromWorld(7, '#b584e8', GENERATED_MASTER_LEVELS),
   {
     id: 'legacy',
-    name: 'Legacy World',
-    tagline: '20 classic handcrafted puzzles',
+    name: 'Sprout Valley',
+    tagline: '20 handcrafted classic puzzles',
     accent: '#e0ad48',
     themeId: 'courtyard',
     levels: CAMPAIGN_LEVELS,
   },
+  packFromWorld(5, '#2db7c7', GENERATED_GEARS_LEVELS),
+  packFromWorld(6, '#57b887', GENERATED_ONEWAY_LEVELS),
+  packFromWorld(7, '#b584e8', GENERATED_MASTER_LEVELS),
 ];
 
 export const ALL_LEVELS: readonly LevelDef[] = [
-  ...GENERATED_LEVELS,
   ...CAMPAIGN_LEVELS,
+  ...GENERATED_LEVELS,
 ];
 
 export function getWorldInfo(worldId: number): WorldInfo {

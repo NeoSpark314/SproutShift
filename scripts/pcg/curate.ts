@@ -95,25 +95,27 @@ export async function generatePack(
     tierFilter: SizeTier | null,
     limit: number,
     maxPerDim: number,
-    preferDualGear = false,
+    opts: { preferDualGear?: boolean; preferBlocks?: boolean; minMoves?: number } = {},
   ): void => {
     for (const entry of ranked) {
       if (curated.length >= limit) break;
       if (usedLineages.has(entry.lineage)) continue;
       if (tierFilter !== null && classifySizeTier(entry.level) !== tierFilter) continue;
-      if (preferDualGear && entry.analysis.distinctLinkGroupsUsed < 2) continue;
+      if (opts.preferDualGear && entry.analysis.distinctLinkGroupsUsed < 2) continue;
+      if (opts.preferBlocks && entry.analysis.blockDrops < 1) continue;
+      if (opts.minMoves !== undefined && entry.analysis.optimalMoves < opts.minMoves) continue;
 
       const dimKey = `${entry.level.grid[0].length}x${entry.level.grid.length}`;
       if ((dimCounts.get(dimKey) ?? 0) >= maxPerDim) continue;
 
-      const sculpted = sculptAndPrune(entry.level, 55_000);
+      const sculpted = sculptAndPrune(entry.level, 80_000);
       const verified = analyzeLevel(sculpted, {
-        maxStates: 75_000,
+        maxStates: 110_000,
         maxMoves: pack.maxMoves,
         checkEssentiality: true,
       });
       if (!meetsPackCriteria(pack, verified)) continue;
-      if (hasOptionalMechanismBypass(sculpted, 30_000)) continue;
+      if (hasOptionalMechanismBypass(sculpted, 40_000)) continue;
 
       const sig = `${sculpted.grid.join('|')}#${JSON.stringify(sculpted.turnstiles ?? [])}`;
       if (seenGrids.has(sig)) continue;
@@ -125,14 +127,21 @@ export async function generatePack(
     }
   };
 
+  // Deliberate progression: showcase large/multi-block & dual-gear mastery stages,
+  // balanced with tall/wide mid-tier and approachable compact intro stages.
   if (pack.id === 'gears' || pack.id === 'master') {
-    trySelect(null, 3, 2, true);
+    trySelect('large', 2, 2, { preferDualGear: true });
+    trySelect(null, 3, 2, { preferDualGear: true });
   }
-  const perTier = Math.floor(pack.targetCount / 3);
-  trySelect('tall', Math.min(pack.targetCount, curated.length + perTier), 3);
-  trySelect('wide', Math.min(pack.targetCount, curated.length + perTier), 3);
-  trySelect('compact', pack.targetCount, 3);
-  trySelect(null, pack.targetCount, 5);
+  trySelect('large', Math.min(pack.targetCount, curated.length + 3), 2, {
+    preferBlocks: true,
+    minMoves: 20,
+  });
+  trySelect('large', Math.min(pack.targetCount, curated.length + 2), 3);
+  trySelect('tall', Math.min(pack.targetCount, curated.length + 3), 2);
+  trySelect('wide', Math.min(pack.targetCount, curated.length + 3), 2);
+  trySelect('compact', pack.targetCount, 2);
+  trySelect(null, pack.targetCount, 4);
   trySelect(null, pack.targetCount, pack.targetCount);
 
   curated.sort((a, b) =>

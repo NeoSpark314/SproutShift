@@ -32,7 +32,7 @@ export function mutateLevel(rng: Rng, base: LevelDef, pack: PackConfig): LevelDe
     ...(t.linkGroup !== undefined ? { linkGroup: t.linkGroup } : {}),
   }));
 
-  const op = rng.int(0, 7);
+  const op = rng.int(0, 8);
 
   if (op === 0 && turnstiles.length > 0) {
     const t = rng.pick(turnstiles);
@@ -168,6 +168,48 @@ export function mutateLevel(rng: Rng, base: LevelDef, pack: PackConfig): LevelDe
     if (isFreeForEntity(g, nx, ny, turnstiles)) {
       g[ey][ex] = '.';
       g[ny][nx] = 'E';
+    }
+  } else if (op === 8) {
+    // Grow an existing block by 1 adjacent tile or add a new companion block + pit
+    const blockCells = new Map<string, Pos[]>();
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const ch = g[y][x];
+        if (ch >= 'A' && ch <= 'Z' && ch !== 'E') {
+          const list = blockCells.get(ch) ?? [];
+          list.push({ x, y });
+          blockCells.set(ch, list);
+        }
+      }
+    }
+    if (blockCells.size > 0 && rng.chance(0.5)) {
+      const targetId = rng.pick([...blockCells.keys()]);
+      const cells = blockCells.get(targetId)!;
+      if (cells.length < 4) {
+        const anchor = rng.pick(cells);
+        const d = DIR_DELTA[rng.pick(DIRECTIONS)];
+        const nx = anchor.x + d.x;
+        const ny = anchor.y + d.y;
+        if (nx >= 1 && nx < w - 1 && ny >= 1 && ny < h - 1 && isFreeForEntity(g, nx, ny, turnstiles)) {
+          g[ny][nx] = targetId;
+        }
+      }
+    } else if (blockCells.size < 3) {
+      const nextLetter = ['A', 'B', 'C'].find((ch) => !blockCells.has(ch));
+      if (nextLetter) {
+        const bx = rng.int(1, w - 2);
+        const by = rng.int(1, h - 2);
+        const px = rng.int(1, w - 2);
+        const py = rng.int(1, h - 2);
+        if (
+          (bx !== px || by !== py) &&
+          isFreeForEntity(g, bx, by, turnstiles) &&
+          isFreeForEntity(g, px, py, turnstiles)
+        ) {
+          g[by][bx] = nextLetter;
+          g[py][px] = '~';
+        }
+      }
     }
   }
 

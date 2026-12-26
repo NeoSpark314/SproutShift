@@ -1,20 +1,23 @@
 import { AudioSynth } from '../audio/synth.ts';
-import { computeStars } from '../engine/scoring.ts';
+import { computeStars, summarizeWorldStars } from '../engine/scoring.ts';
 import { GameSession } from '../engine/session.ts';
 import { Direction, LevelDef, posEq } from '../engine/types.ts';
 import { attachKeyboardControls } from '../input/keyboard.ts';
 import { attachSwipeControls } from '../input/touch.ts';
 import { getPackForLevel, getWorldInfo, WorldPack } from '../levels/index.ts';
+import { WORLD_BOX_ASSETS } from '../render/assets.ts';
 import { GameRenderer } from '../render/renderer.ts';
 import { PLAYER_PALETTES } from '../render/themes.ts';
 import {
+  computeLevelHash,
+  getLevelProgress,
   loadProgress,
   recordLevelClear,
   SaveData,
   saveProgress,
   setWorldResumeLevel,
 } from '../storage/progress.ts';
-import { ICONS } from './icons.ts';
+import { ICONS, starRowHtml, starSvg } from './icons.ts';
 
 export interface GameViewCallbacks {
   onOpenMenu: (activePackId?: string) => void;
@@ -29,6 +32,8 @@ export class GameView {
   private currentPack!: WorldPack;
   private currentIndex = 0;
   private customLevel: LevelDef | null = null;
+  private isReplayMode = false;
+  private pickerOpen = false;
   private session!: GameSession;
 
   private canvas!: HTMLCanvasElement;
@@ -38,12 +43,14 @@ export class GameView {
   private transitioning = false;
 
   // Clutter-free tactile HUD refs
-  private levelLabelEl!: HTMLElement;
+  private levelLabelEl!: HTMLButtonElement;
   private undoBtn!: HTMLButtonElement;
   private restartBtn!: HTMLButtonElement;
   private switchBtn!: HTMLButtonElement;
+  private skipBtn!: HTMLButtonElement;
   private soundBtn!: HTMLButtonElement;
   private stageWrapEl!: HTMLElement;
+  private pickerHostEl!: HTMLElement;
 
   private cleanups: Array<() => void> = [];
 
@@ -53,6 +60,7 @@ export class GameView {
     callbacks: GameViewCallbacks,
     initialLevel: LevelDef,
     isCustom = false,
+    fromPicker = false,
   ) {
     this.root = root;
     this.audio = audio;
@@ -62,7 +70,7 @@ export class GameView {
 
     this.buildDom();
     this.renderer = new GameRenderer(this.canvas);
-    this.loadLevel(initialLevel, isCustom);
+    this.loadLevel(initialLevel, isCustom, fromPicker);
     this.attachInputs();
     this.startLoop();
   }
@@ -76,7 +84,7 @@ export class GameView {
 
         <header class="hud-top">
           <button class="wood-btn wood-btn-round" data-ref="menuBtn" title="Menu" aria-label="Main Menu">${ICONS.menu}</button>
-          <div class="wood-plaque" data-ref="levelLabel"></div>
+          <button class="wood-plaque wood-plaque-btn" data-ref="levelLabel" title="Choose Stage"></button>
           <button class="wood-btn wood-btn-round" data-ref="soundBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
         </header>
 
@@ -84,7 +92,10 @@ export class GameView {
           <button class="wood-pill" data-ref="undoBtn" title="Undo (Z)" aria-label="Undo">${ICONS.undo}</button>
           <button class="wood-pill" data-ref="restartBtn" title="Reset (R)" aria-label="Reset">${ICONS.reset}</button>
           <button class="wood-pill wood-pill-switch" data-ref="switchBtn" title="Switch Sprout (Tab)" hidden></button>
+          <button class="wood-pill wood-pill-skip" data-ref="skipBtn" title="Already cleared — skip to next stage" aria-label="Skip to next stage" hidden>${ICONS.skipNext}</button>
         </footer>
+
+        <div data-ref="pickerHost"></div>
       </div>
     `;
 
@@ -93,15 +104,29 @@ export class GameView {
 
     this.stageWrapEl = q('stageWrap');
     this.canvas = q<HTMLCanvasElement>('canvas');
-    this.levelLabelEl = q('levelLabel');
+    this.levelLabelEl = q<HTMLButtonElement>('levelLabel');
     this.undoBtn = q<HTMLButtonElement>('undoBtn');
     this.restartBtn = q<HTMLButtonElement>('restartBtn');
     this.switchBtn = q<HTMLButtonElement>('switchBtn');
+    this.skipBtn = q<HTMLButtonElement>('skipBtn');
     this.soundBtn = q<HTMLButtonElement>('soundBtn');
+    this.pickerHostEl = q('pickerHost');
 
     q<HTMLButtonElement>('menuBtn').addEventListener('click', () => {
       this.clearAdvanceTimer();
       this.callbacks.onOpenMenu(this.customLevel ? undefined : this.currentPack.id);
+    });
+
+    this.levelLabelEl.addEventListener('click', () => {
+      if (this.customLevel || this.transitioning) return;
+      this.audio.playSwitch();
+      this.openStagePicker();
+    });
+
+    this.skipBtn.addEventListener('click', () => {
+      if (this.transitioning) return;
+      this.audio.playSwitch();
+      this.stepLevel(1);
     });
 
     this.soundBtn.addEventListener('click', () => {
@@ -148,7 +173,7 @@ export class GameView {
   }
 
   private attachInputs(): void {
-    const isPlayable = (): boolean => !this.transitioning;
+    const isPlayable = (): boolean => !this.transitioning && !this.pickerOpen;
 
     this.cleanups.push(
       attachKeyboardControls({
@@ -173,6 +198,10 @@ export class GameView {
 
     const onKeyEsc = (e: KeyboardEvent): void => {
       if (e.code === 'Escape') {
+        if (this.pickerOpen) {
+          this.closeStagePicker();
+          return;
+        }
         this.clearAdvanceTimer();
         this.callbacks.onOpenMenu(this.customLevel ? undefined : this.currentPack.id);
       }
@@ -214,14 +243,18 @@ export class GameView {
     this.cleanups.length = 0;
   }
 
-  loadLevel(level: LevelDef, isCustom = false): void {
+  loadLevel(level: LevelDef, isCustom = false, fromPicker = false): void {
     this.clearAdvanceTimer();
+    this.closeStagePicker();
     this.customLevel = isCustom ? level : null;
+    const prevProg = !isCustom ? getLevelProgress(this.saveData, level) : undefined;
+    // Show subtle move/par counter only when replaying an already-cleared stage from level selection
+    this.isReplayMode = Boolean(!isCustom && fromPicker && prevProg?.completed);
     if (!isCustom) {
       this.currentPack = getPackForLevel(level);
       const idx = this.currentPack.levels.findIndex((l) => l.id === level.id);
       this.currentIndex = idx >= 0 ? idx : 0;
-      this.saveData = setWorldResumeLevel(this.saveData, this.currentPack.id, level.id);
+      this.saveData = setWorldResumeLevel(this.saveData, this.currentPack.id, level);
     }
 
     this.session = new GameSession(level);
@@ -229,6 +262,82 @@ export class GameView {
     this.renderer.setTheme(worldInfo.themeId);
     this.renderer.clearAnimations();
     this.updateHud();
+  }
+
+  private openStagePicker(): void {
+    if (this.customLevel) return;
+    this.pickerOpen = true;
+    const pack = this.currentPack;
+    const summary = summarizeWorldStars(pack.levels, this.saveData.levels, computeLevelHash);
+    const currentId = this.session.level.id;
+
+    const tilesHtml = pack.levels
+      .map((lvl, idx) => {
+        const prog = getLevelProgress(this.saveData, lvl);
+        const stars = prog?.completed ? computeStars(prog.bestMoves, lvl.par) : 0;
+        const isCurrent = lvl.id === currentId;
+        const parMeta = prog?.completed
+          ? `${prog.bestMoves}${lvl.par !== undefined ? ` / ${lvl.par}` : ''}`
+          : lvl.par !== undefined
+            ? `Par ${lvl.par}`
+            : '';
+
+        return `
+          <button class="stage-token ${prog?.completed ? 'done' : ''} ${isCurrent ? 'current' : ''}" data-level-id="${lvl.id}">
+            <div class="stage-token-num">${idx + 1}</div>
+            <div class="stage-token-stars">${starRowHtml(stars, 15)}</div>
+            <div class="stage-token-name">${lvl.name}</div>
+            <div class="stage-token-par">${parMeta}</div>
+          </button>
+        `;
+      })
+      .join('');
+
+    this.pickerHostEl.innerHTML = `
+      <div class="picker-backdrop" data-close-picker="backdrop">
+        <div class="picker-tray" style="--world-accent:${pack.accent}">
+          <div class="picker-header">
+            <div class="picker-title-group">
+              <img class="picker-thumb" src="${WORLD_BOX_ASSETS[pack.id] ?? ''}" alt="" />
+              <div>
+                <h2 class="picker-title">${pack.name}</h2>
+                <div class="picker-sub">
+                  ${starSvg(true, 14)}
+                  <span>${summary.earnedStars} / ${summary.maxStars} · ${summary.cleared}/${summary.total} cleared</span>
+                </div>
+              </div>
+            </div>
+            <button class="wood-btn wood-btn-round" data-close-picker="btn" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="picker-grid-scroll">
+            <div class="picker-grid">${tilesHtml}</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.pickerHostEl.querySelector('[data-close-picker="btn"]')?.addEventListener('click', () => {
+      this.closeStagePicker();
+    });
+    this.pickerHostEl
+      .querySelector('[data-close-picker="backdrop"]')
+      ?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) this.closeStagePicker();
+      });
+    this.pickerHostEl.querySelectorAll<HTMLButtonElement>('[data-level-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = pack.levels.find((l) => l.id === btn.dataset.levelId);
+        if (found) {
+          this.audio.playSwitch();
+          this.loadLevel(found, false, true);
+        }
+      });
+    });
+  }
+
+  private closeStagePicker(): void {
+    this.pickerOpen = false;
+    if (this.pickerHostEl) this.pickerHostEl.innerHTML = '';
   }
 
   private stepLevel(delta: number): void {
@@ -263,12 +372,12 @@ export class GameView {
     const hasNext = Boolean(nextCandidate);
 
     if (!this.customLevel) {
-      this.saveData = recordLevelClear(this.saveData, this.session.level.id, moves);
+      this.saveData = recordLevelClear(this.saveData, this.session.level, moves);
       if (hasNext && nextCandidate) {
         this.saveData = setWorldResumeLevel(
           this.saveData,
           this.currentPack.id,
-          nextCandidate.id,
+          nextCandidate,
         );
       }
     }
@@ -327,17 +436,31 @@ export class GameView {
   private updateHud(): void {
     const level = this.session.level;
     const state = this.session.state;
+    const prog = !this.customLevel ? getLevelProgress(this.saveData, level) : undefined;
+    const alreadyCleared = Boolean(prog?.completed);
+    const hasNext =
+      !this.customLevel && this.currentIndex + 1 < this.currentPack.levels.length;
 
     if (this.customLevel) {
       this.levelLabelEl.textContent = level.name;
+      this.levelLabelEl.disabled = true;
     } else {
+      this.levelLabelEl.disabled = false;
       const pos = this.currentIndex + 1;
-      this.levelLabelEl.textContent = `${pos}/${this.currentPack.levels.length} · ${level.name}`;
+      const clearedBadge = alreadyCleared
+        ? `<span class="plaque-cleared-mark" title="Cleared previously">${ICONS.check}</span>`
+        : '';
+      const replayPar =
+        this.isReplayMode && level.par !== undefined
+          ? `<span class="replay-par-chip" title="Moves / Par">${state.moves}/${level.par}</span>`
+          : '';
+      this.levelLabelEl.innerHTML = `${clearedBadge}<span class="plaque-title-text">${pos}/${this.currentPack.levels.length} · ${level.name}</span>${replayPar}`;
     }
 
     this.soundBtn.innerHTML = this.audio.isMuted ? ICONS.soundOff : ICONS.soundOn;
     this.undoBtn.disabled = !this.session.canUndo;
     this.restartBtn.disabled = state.moves === 0 && !this.session.canUndo;
+    this.skipBtn.hidden = !(alreadyCleared && hasNext);
 
     const remainingPlayers = state.players.filter((p) => !p.exited);
     if (remainingPlayers.length > 1) {

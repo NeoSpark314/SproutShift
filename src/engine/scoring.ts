@@ -49,12 +49,13 @@ export interface WorldStarSummary {
 
 export function summarizeWorldStars(
   levels: readonly LevelDef[],
-  progressByLevelId: Readonly<Record<string, { completed: boolean; bestMoves: number } | undefined>>,
+  progressByKey: Readonly<Record<string, { completed: boolean; bestMoves: number } | undefined>>,
+  getKey: (level: LevelDef) => string = (level) => level.id,
 ): WorldStarSummary {
   let cleared = 0;
   let earnedStars = 0;
   for (const level of levels) {
-    const prog = progressByLevelId[level.id];
+    const prog = progressByKey[getKey(level)];
     if (prog?.completed) {
       cleared++;
       earnedStars += computeStars(prog.bestMoves, level.par);

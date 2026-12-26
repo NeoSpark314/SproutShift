@@ -28,14 +28,14 @@ function mountMenu(activePackId?: string): void {
     app!,
     audio,
     {
-      onPlayLevel: (level) => mountGame(level, false),
+      onPlayLevel: (level, opts) => mountGame(level, false, opts?.fromPicker ?? false),
       onOpenEditor: (level) => mountEditor(level),
     },
     activePackId,
   );
 }
 
-function mountGame(level: LevelDef, isCustom = false): void {
+function mountGame(level: LevelDef, isCustom = false, fromPicker = false): void {
   activeView?.destroy();
   activeView = new GameView(
     app!,
@@ -45,6 +45,7 @@ function mountGame(level: LevelDef, isCustom = false): void {
     },
     level,
     isCustom,
+    fromPicker,
   );
 }
 

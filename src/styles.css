@@ -114,17 +114,82 @@ body,
   font-weight: 600;
   color: var(--ink);
   letter-spacing: 0.01em;
-  padding: 7px 18px;
+  padding: 7px 16px;
   border-radius: 999px;
   background: rgba(253, 248, 235, 0.94);
   border: 2.5px solid var(--ink);
   box-shadow:
     0 3px 0 var(--ink),
     0 5px 12px rgba(74, 53, 37, 0.16);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   white-space: nowrap;
   overflow: hidden;
+  max-width: 66vw;
+}
+
+.wood-plaque-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 90ms ease, box-shadow 90ms ease, background 120ms ease;
+}
+
+.wood-plaque-btn:hover:not(:disabled) {
+  background: #fffdf6;
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 0 var(--ink),
+    0 7px 14px rgba(74, 53, 37, 0.2);
+}
+
+.wood-plaque-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.wood-plaque-btn:disabled {
+  cursor: default;
+}
+
+.plaque-title-text {
+  overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 60vw;
+}
+
+.plaque-cleared-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #d8f0c8;
+  color: var(--green-ink);
+  flex-shrink: 0;
+}
+
+.replay-par-chip {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper-warm);
+  color: var(--ink-muted);
+  border: 1.5px solid rgba(74, 53, 37, 0.28);
+  flex-shrink: 0;
+}
+
+.wood-pill-skip {
+  background: rgba(253, 248, 235, 0.88);
+  color: var(--ink-muted);
+  min-width: 50px;
+  padding: 0 15px;
+}
+
+.wood-pill-skip:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 .wood-pill {

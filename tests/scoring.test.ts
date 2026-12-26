@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeStars, getStarThresholds, summarizeWorldStars } from '../src/engine/scoring.ts';
 import { LevelDef } from '../src/engine/types.ts';
+import { computeLevelHash } from '../src/storage/progress.ts';
 
 describe('1-3 Star Scoring', () => {
   it('derives clean 2-star margins from par', () => {
@@ -37,5 +38,28 @@ describe('1-3 Star Scoring', () => {
       earnedStars: 5,
       maxStars: 9,
     });
+  });
+
+  it('computes identical map hashes for identical layouts and different hashes when edited', () => {
+    const base: LevelDef = {
+      id: 'old-id',
+      world: 5,
+      name: 'Old Name',
+      grid: ['#####', '#1*E#', '#####'],
+      turnstiles: [{ x: 2, y: 1, arms: ['S', 'N'], linkGroup: 1 }],
+    };
+    const renamed: LevelDef = {
+      id: 'new-id',
+      world: 1,
+      name: 'New Name',
+      grid: ['#####', '#1*E#', '#####'],
+      turnstiles: [{ x: 2, y: 1, arms: ['N', 'S'], linkGroup: 1 }],
+    };
+    const modified: LevelDef = {
+      ...base,
+      grid: ['#####', '#1~E#', '#####'],
+    };
+    expect(computeLevelHash(base)).toBe(computeLevelHash(renamed));
+    expect(computeLevelHash(base)).not.toBe(computeLevelHash(modified));
   });
 });
