@@ -12,6 +12,7 @@ export interface PuzzleAnalysis {
   readonly actionDensity: number;
   readonly blockPushes: number;
   readonly blockDrops: number;
+  readonly multiTileDrops: number;
   readonly multiDirBlocks: number;
   readonly overhangEvents: number;
   readonly turnstileSpins: number;
@@ -340,6 +341,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
       actionDensity: 0,
       blockPushes: 0,
       blockDrops: 0,
+      multiTileDrops: 0,
       multiDirBlocks: 0,
       overhangEvents: 0,
       turnstileSpins: 0,
@@ -371,6 +373,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
   let actionMoves = 0;
   let blockPushes = 0;
   let blockDrops = 0;
+  let multiTileDrops = 0;
   let overhangEvents = 0;
   let turnstileSpins = 0;
   let linkedSpins = 0;
@@ -403,9 +406,11 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     let stepHasAction = switched;
 
     let rotEventsThisStep = 0;
+    let pushedBlockId: string | null = null;
     for (const ev of res.events) {
       if (ev.type === 'block_push') {
         blockPushes++;
+        pushedBlockId = ev.blockId;
         stepHasAction = true;
         const set = blockDirs.get(ev.blockId) ?? new Set<Direction>();
         set.add(ev.dir);
@@ -418,6 +423,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         }
       } else if (ev.type === 'block_drop') {
         blockDrops++;
+        if (ev.cells.length >= 2) multiTileDrops++;
         stepHasAction = true;
       } else if (ev.type === 'turnstile_rotate') {
         rotEventsThisStep++;
@@ -445,12 +451,12 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
       if (rotEventsThisStep >= 2) linkedSpins++;
     }
 
-    // Check if any surviving multi-tile block is currently overhanging a pit
-    for (const b of res.state.blocks) {
-      if (b.cells.length > 1 && b.cells.some((c) => tileAt(res.state, c) === 'pit')) {
+    // Count overhang only when a pushed multi-tile block actively overhangs a pit
+    if (pushedBlockId !== null) {
+      const pushed = res.state.blocks.find((b) => b.id === pushedBlockId);
+      if (pushed && pushed.cells.length > 1 && pushed.cells.some((c) => tileAt(res.state, c) === 'pit')) {
         overhangEvents++;
         stepHasAction = true;
-        break;
       }
     }
 
@@ -572,14 +578,16 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
         : Math.max(18, 41.3 - (optimalMoves - 50) * 0.7);
 
   const distinctLinkGroupsUsed = usedLinkGroups.size;
+  const blockDropBonus = blockDrops >= 2 ? 18 + Math.min(8, (blockDrops - 2) * 4) : blockDrops * 5;
   let interestingness =
     moveSweetSpot +
     actionDensity * 30 +
     Math.min(18, logStates * 1.45) +
-    Math.min(12, blockDrops * 4) +
-    multiDirBlocks * 10 +
+    blockDropBonus +
+    Math.min(16, multiTileDrops * 9) +
+    multiDirBlocks * 11 +
     multiSpinTurnstiles * 9 +
-    Math.min(14, overhangEvents * 4.5) +
+    Math.min(12, overhangEvents * 5) +
     Math.min(14, linkedSpins * 4.5) +
     (distinctLinkGroupsUsed >= 2 ? 16 : 0) +
     Math.min(10, revolvingPasses * 3.5) +
@@ -601,6 +609,8 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     Math.min(14, multiDirBlocks * 6) +
     Math.min(12, multiSpinTurnstiles * 5) +
     Math.min(16, forcedSwitches * 3.5) +
+    (blockDrops >= 2 ? 6 : 0) +
+    (multiTileDrops >= 1 ? 5 : 0) +
     (overhangEvents > 0 ? 5 : 0) +
     (linkEssential ? 7 : 0) +
     (distinctLinkGroupsUsed >= 2 ? 7 : 0) +
@@ -617,6 +627,7 @@ export function analyzeLevel(level: LevelDef, options: AnalyzeOptions = {}): Puz
     actionDensity,
     blockPushes,
     blockDrops,
+    multiTileDrops,
     multiDirBlocks,
     overhangEvents,
     turnstileSpins,

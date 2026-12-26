@@ -45,7 +45,8 @@ export function getNicheKey(level: LevelDef, a: PuzzleAnalysis, lineage: number)
   const tier = classifySizeTier(level);
   const moveBucket = Math.floor(a.optimalMoves / 4);
   const mechSig = [
-    a.blockDrops > 0 ? 'B' : '',
+    a.blockDrops >= 2 ? 'B2' : a.blockDrops > 0 ? 'B' : '',
+    a.multiTileDrops > 0 ? 'L' : '',
     a.overhangEvents > 0 ? 'O' : '',
     a.multiSpinTurnstiles > 0 ? 'M' : '',
     a.distinctLinkGroupsUsed >= 2 ? 'GG' : a.linkedSpins > 0 ? 'G' : '',
@@ -88,7 +89,7 @@ export function runSearchShard(
     if (hasWalkOnlyBypass(candidate)) continue;
 
     const fast = analyzeLevel(candidate, {
-      maxStates: 12_000,
+      maxStates: 16_000,
       maxMoves: pack.maxMoves + 4,
       checkEssentiality: false,
     });
@@ -117,7 +118,7 @@ export function runSearchShard(
         : candidate;
 
     const full = analyzeLevel(quickPruned, {
-      maxStates: 24_000,
+      maxStates: 30_000,
       maxMoves: pack.maxMoves,
       checkEssentiality: true,
     });

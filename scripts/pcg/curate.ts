@@ -95,14 +95,20 @@ export async function generatePack(
     tierFilter: SizeTier | null,
     limit: number,
     maxPerDim: number,
-    opts: { preferDualGear?: boolean; preferBlocks?: boolean; minMoves?: number } = {},
+    opts: {
+      preferDualGear?: boolean;
+      preferMultiDrop?: boolean;
+      preferLargeBlock?: boolean;
+      minMoves?: number;
+    } = {},
   ): void => {
     for (const entry of ranked) {
       if (curated.length >= limit) break;
       if (usedLineages.has(entry.lineage)) continue;
       if (tierFilter !== null && classifySizeTier(entry.level) !== tierFilter) continue;
       if (opts.preferDualGear && entry.analysis.distinctLinkGroupsUsed < 2) continue;
-      if (opts.preferBlocks && entry.analysis.blockDrops < 1) continue;
+      if (opts.preferMultiDrop && entry.analysis.blockDrops < 2) continue;
+      if (opts.preferLargeBlock && entry.analysis.multiTileDrops < 1) continue;
       if (opts.minMoves !== undefined && entry.analysis.optimalMoves < opts.minMoves) continue;
 
       const dimKey = `${entry.level.grid[0].length}x${entry.level.grid.length}`;
@@ -127,20 +133,28 @@ export async function generatePack(
     }
   };
 
-  // Deliberate progression: showcase large/multi-block & dual-gear mastery stages,
-  // balanced with tall/wide mid-tier and approachable compact intro stages.
+  // 1. Reserve 4 approachable compact intro stages so every world ramps up smoothly
+  trySelect('compact', Math.min(pack.targetCount, 4), 2);
+
+  // 2. Reserve genuine multi-block bridging combos & large polyomino drops across mid/late tiers
+  trySelect('tall', Math.min(pack.targetCount, curated.length + 2), 2, { preferMultiDrop: true });
+  trySelect('wide', Math.min(pack.targetCount, curated.length + 2), 2, { preferMultiDrop: true });
+  trySelect('large', Math.min(pack.targetCount, curated.length + 3), 2, { preferMultiDrop: true });
+  trySelect(null, Math.min(pack.targetCount, curated.length + 3), 2, { preferLargeBlock: true });
+
+  // 3. Reserve dual-gear showcases in gears & master
   if (pack.id === 'gears' || pack.id === 'master') {
-    trySelect('large', 2, 2, { preferDualGear: true });
-    trySelect(null, 3, 2, { preferDualGear: true });
+    trySelect('large', Math.min(pack.targetCount, curated.length + 2), 2, { preferDualGear: true });
+    trySelect(null, Math.min(pack.targetCount, curated.length + 2), 3, { preferDualGear: true });
   }
-  trySelect('large', Math.min(pack.targetCount, curated.length + 3), 2, {
-    preferBlocks: true,
-    minMoves: 20,
-  });
+
+  // 4. Round out size variety across tall, wide, large, and compact tiers
+  trySelect('tall', Math.min(pack.targetCount, curated.length + 2), 3);
+  trySelect('wide', Math.min(pack.targetCount, curated.length + 2), 3);
   trySelect('large', Math.min(pack.targetCount, curated.length + 2), 3);
-  trySelect('tall', Math.min(pack.targetCount, curated.length + 3), 2);
-  trySelect('wide', Math.min(pack.targetCount, curated.length + 3), 2);
-  trySelect('compact', pack.targetCount, 2);
+  trySelect('compact', Math.min(pack.targetCount, curated.length + 1), 3);
+
+  // 5. Fill any remaining slots up to targetCount while keeping dimension diversity
   trySelect(null, pack.targetCount, 4);
   trySelect(null, pack.targetCount, pack.targetCount);
 

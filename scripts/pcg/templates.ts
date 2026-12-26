@@ -324,6 +324,312 @@ function tryPlaceShape(
   return true;
 }
 
+interface MoatComboSpec {
+  /** Pit cells relative to (moatX, midY) that must be bridged. */
+  readonly pits: ShapeOffsets;
+  /** Complementary block shapes placed in the maneuvering yard. */
+  readonly blocks: readonly ShapeOffsets[];
+  /** Width of the moat trench (tiles right of moatX). */
+  readonly spanX: number;
+  /** Height of the moat trench (tiles below midY). */
+  readonly spanY: number;
+}
+
+const MOAT_COMBOS: readonly MoatComboSpec[] = [
+  // 1. 3-tile bridge: 2x1 timber + 1x1 stone
+  {
+    pits: [[0, 0], [1, 0], [2, 0]],
+    blocks: [
+      [[0, 0], [1, 0]],
+      [[0, 0]],
+    ],
+    spanX: 3,
+    spanY: 1,
+  },
+  // 2. 2x2 pit bay + 1-tile lip: 2x2 big square + 1x1 stone
+  {
+    pits: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0]],
+    blocks: [
+      [[0, 0], [1, 0], [0, 1], [1, 1]],
+      [[0, 0]],
+    ],
+    spanX: 3,
+    spanY: 2,
+  },
+  // 3. 2x2 pit bay: L-block (3 tiles) + 1x1 keystone
+  {
+    pits: [[0, 0], [1, 0], [0, 1], [1, 1]],
+    blocks: [
+      [[0, 0], [1, 0], [0, 1]],
+      [[0, 0]],
+    ],
+    spanX: 2,
+    spanY: 2,
+  },
+  // 4. 2x2 pit bay: twin 2x1 beams
+  {
+    pits: [[0, 0], [1, 0], [0, 1], [1, 1]],
+    blocks: [
+      [[0, 0], [1, 0]],
+      [[0, 0], [1, 0]],
+    ],
+    spanX: 2,
+    spanY: 2,
+  },
+  // 5. 3x1 + 1x1 long causeway (4-tile bridge)
+  {
+    pits: [[0, 0], [1, 0], [2, 0], [3, 0]],
+    blocks: [
+      [[0, 0], [1, 0], [2, 0]],
+      [[0, 0]],
+    ],
+    spanX: 4,
+    spanY: 1,
+  },
+  // 6. Dual 1x2 vertical beams across a 2x2 trench
+  {
+    pits: [[0, 0], [1, 0], [0, 1], [1, 1]],
+    blocks: [
+      [[0, 0], [0, 1]],
+      [[0, 0], [0, 1]],
+    ],
+    spanX: 2,
+    spanY: 2,
+  },
+  // 7. 3-block combo: 2x1 beam + two 1x1 stones across a 4-tile trench
+  {
+    pits: [[0, 0], [1, 0], [2, 0], [1, 1]],
+    blocks: [
+      [[0, 0], [1, 0]],
+      [[0, 0]],
+      [[0, 0]],
+    ],
+    spanX: 3,
+    spanY: 2,
+  },
+];
+
+/**
+ * Generates a "Moat & Yard" block-combination puzzle:
+ * An open maneuvering yard with 2-3 complementary blocks (including 2x1, 1x2, 3x1, 2x2, L-shapes)
+ * that must be routed around pillars and combined to bridge a composite pit moat,
+ * integrated with the world's signature mechanic (gears, one-way valves, or 2-sprout co-op).
+ */
+function generateMoatComboCandidate(
+  rng: Rng,
+  pack: PackConfig,
+  tier: SizeTier,
+  w: number,
+  h: number,
+): LevelDef | null {
+  if (w < 10 || h < 6) return null;
+
+  const g: string[][] = [];
+  for (let y = 0; y < h; y++) {
+    const row: string[] = [];
+    for (let x = 0; x < w; x++) {
+      row.push(x === 0 || y === 0 || x === w - 1 || y === h - 1 ? '#' : '.');
+    }
+    g.push(row);
+  }
+
+  const turnstiles: TurnstileDef[] = [];
+  const tryPlaceTs = (
+    px: number,
+    py: number,
+    arms: readonly Direction[],
+    linkGroup?: number,
+  ): boolean => {
+    if (px < 2 || px > w - 3 || py < 2 || py > h - 3) return false;
+    if (g[py][px] !== '.') return false;
+    if (turnstiles.some((t) => Math.abs(t.x - px) <= 1 && Math.abs(t.y - py) <= 1)) return false;
+    for (const a of arms) {
+      const ax = px + DIR_DELTA[a].x;
+      const ay = py + DIR_DELTA[a].y;
+      if (g[ay]?.[ax] !== '.') return false;
+      if (
+        turnstiles.some(
+          (t) =>
+            (t.x === ax && t.y === ay) ||
+            t.arms.some((ta) => t.x + DIR_DELTA[ta].x === ax && t.y + DIR_DELTA[ta].y === ay),
+        )
+      ) {
+        return false;
+      }
+    }
+    g[py][px] = '*';
+    turnstiles.push({
+      x: px,
+      y: py,
+      arms: sortDirections(arms),
+      ...(linkGroup !== undefined ? { linkGroup } : {}),
+    });
+    return true;
+  };
+
+  // Pick a composite moat pattern that fits comfortably
+  const eligibleCombos = MOAT_COMBOS.filter(
+    (c) => c.spanX <= w - 7 && c.spanY <= h - 4 && (tier !== 'compact' || c.blocks.length <= 2),
+  );
+  if (eligibleCombos.length === 0) return null;
+  const combo = rng.pick(eligibleCombos);
+
+  // Reserve a right-side chamber (3-4 cols for gears/master exit gate, 2-3 cols for oneway)
+  const rightChamberW = pack.id === 'gears' || pack.id === 'master' ? 3 : 2;
+  const moatX = w - 1 - rightChamberW - combo.spanX;
+  if (moatX < 5) return null; // Need at least 4-tile-wide open yard on the left
+
+  const midY = rng.int(2, Math.max(2, h - 2 - combo.spanY));
+
+  // Build the solid wall barrier across the moat columns so the player MUST bridge the pit trench
+  for (let y = 1; y < h - 1; y++) {
+    for (let dx = 0; dx < combo.spanX; dx++) {
+      g[y][moatX + dx] = '#';
+    }
+  }
+  // Carve the composite pit trench
+  for (const [dx, dy] of combo.pits) {
+    g[midY + dy][moatX + dx] = '~';
+  }
+  // Ensure clean entry on left of moat and clean exit on right of moat
+  g[midY][moatX - 1] = '.';
+  g[midY][moatX + combo.spanX] = '.';
+
+  // Place Exit in the right chamber
+  const exitX = w - 2;
+  const exitY = rng.chance(0.6) ? midY : rng.int(1, h - 2);
+  g[exitY][exitX] = 'E';
+
+  // Integrate pack-specific mechanism
+  if (pack.id === 'gears' || pack.id === 'master') {
+    // Gate turnstile on the right chamber + coupled driver turnstile in the left yard
+    const rightTsX = w - 3;
+    const rightTsY = Math.max(2, Math.min(h - 3, exitY === 1 ? 2 : exitY === h - 2 ? h - 3 : exitY));
+    const yardTsX = rng.int(2, Math.max(2, moatX - 3));
+    const yardTsY = rng.chance(0.5) ? 2 : h - 3;
+
+    // Make sure right turnstile sits between moat exit and E
+    if (rightTsX > moatX + combo.spanX - 1) {
+      tryPlaceTs(rightTsX, rightTsY, rng.pick(ARM_SHAPES.slice(4, 14)), 1);
+      tryPlaceTs(yardTsX, yardTsY, rng.pick(ARM_SHAPES.slice(4, 14)), 1);
+    }
+  }
+
+  if (pack.id === 'oneway' || (pack.id === 'master' && rng.chance(0.55))) {
+    // Place a one-way valve either right after the moat or in a yard divider pinch
+    const afterMoatX = moatX + combo.spanX;
+    if (afterMoatX < exitX && g[midY][afterMoatX] === '.') {
+      // Narrow the right chamber into a pinch around (afterMoatX, midY)
+      if (midY - 1 >= 1 && g[midY - 1][afterMoatX] === '.') g[midY - 1][afterMoatX] = '#';
+      if (midY + 1 <= h - 2 && g[midY + 1][afterMoatX] === '.') g[midY + 1][afterMoatX] = '#';
+      if (isSensibleArrowSpot(g, afterMoatX, midY, '>')) {
+        g[midY][afterMoatX] = '>';
+      }
+    }
+    // Optionally add a 1-tile divider with a one-way valve inside the yard for routing depth
+    if (pack.id === 'oneway' && h >= 7 && rng.chance(0.65)) {
+      const divY = midY >= 4 ? midY - 2 : midY + 2;
+      if (divY >= 2 && divY <= h - 3) {
+        const arrowX = rng.int(2, Math.max(2, moatX - 3));
+        const arrowCh = rng.pick(['^', 'v']);
+        if (g[divY][arrowX] === '.' && isSensibleArrowSpot(g, arrowX, divY, arrowCh)) {
+          g[divY][arrowX] = arrowCh;
+          if (arrowX - 1 >= 2 && g[divY][arrowX - 1] === '.') g[divY][arrowX - 1] = '#';
+          if (arrowX + 1 <= moatX - 2 && g[divY][arrowX + 1] === '.') g[divY][arrowX + 1] = '#';
+        }
+      }
+    }
+  }
+
+  // Place complementary blocks in the open maneuvering yard with wall clearance when possible
+  const blockLetters = ['A', 'B', 'C'];
+  let placedBlocks = 0;
+  for (let i = 0; i < combo.blocks.length; i++) {
+    const shape = combo.blocks[i];
+    const letter = blockLetters[i];
+    let placed = false;
+    // Prefer interior spots with 1-tile clearance around the block so player can push from any side
+    for (let tries = 0; tries < 35; tries++) {
+      const bx = rng.int(2, Math.max(2, moatX - 3));
+      const by = rng.int(2, Math.max(2, h - 3));
+      if (tryPlaceShape(g, w, h, turnstiles, shape, letter, bx, by)) {
+        placed = true;
+        placedBlocks++;
+        break;
+      }
+    }
+    if (!placed) {
+      for (let tries = 0; tries < 25; tries++) {
+        const bx = rng.int(1, Math.max(1, moatX - 2));
+        const by = rng.int(1, h - 2);
+        if (tryPlaceShape(g, w, h, turnstiles, shape, letter, bx, by)) {
+          placed = true;
+          placedBlocks++;
+          break;
+        }
+      }
+    }
+    if (!placed) return null;
+  }
+  if (placedBlocks < 2) return null;
+
+  // Add 1-2 light interior pillars in the yard to encourage multi-direction routing
+  const pillarCount = tier === 'large' ? rng.int(1, 2) : rng.chance(0.5) ? 1 : 0;
+  for (let p = 0; p < pillarCount; p++) {
+    const px = rng.int(2, Math.max(2, moatX - 3));
+    const py = rng.int(2, Math.max(2, h - 3));
+    if (py !== midY && isFreeForEntity(g, px, py, turnstiles)) {
+      g[py][px] = '#';
+    }
+  }
+
+  // Place Player 1 in the maneuvering yard
+  let placedP1 = false;
+  for (let tries = 0; tries < 30; tries++) {
+    const px = rng.int(1, Math.max(1, moatX - 2));
+    const py = rng.int(1, h - 2);
+    if (isFreeForEntity(g, px, py, turnstiles)) {
+      g[py][px] = '1';
+      placedP1 = true;
+      break;
+    }
+  }
+  if (!placedP1) return null;
+
+  // For Deep Vault (master), prefer placing Player 2 across the moat to drive co-op gear/bridge interplay
+  if (pack.id === 'master') {
+    let placedP2 = false;
+    for (let tries = 0; tries < 30; tries++) {
+      const onRight = rng.chance(0.75);
+      const px = onRight
+        ? rng.int(moatX + combo.spanX, w - 2)
+        : rng.int(1, Math.max(1, moatX - 2));
+      const py = rng.int(1, h - 2);
+      if (isFreeForEntity(g, px, py, turnstiles)) {
+        g[py][px] = '2';
+        placedP2 = true;
+        break;
+      }
+    }
+    if (!placedP2) return null;
+  }
+
+  const level: LevelDef = {
+    id: `gen-${pack.id}-moat`,
+    world: pack.worldId,
+    name: 'Moat Seed',
+    grid: gridToStrings(g),
+    ...(turnstiles.length > 0 ? { turnstiles } : {}),
+  };
+
+  try {
+    parseLevel(level);
+    return level;
+  } catch {
+    return null;
+  }
+}
+
 export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | null {
   const tierRoll = rng.next();
   const tier: SizeTier =
@@ -359,6 +665,14 @@ export function generateSeedCandidate(rng: Rng, pack: PackConfig): LevelDef | nu
               [10, 6],
             ];
   const [w, h] = rng.pick(sizes);
+
+  // Frequently generate dedicated "Moat & Yard" multi-block combination puzzles
+  const moatChance = tier === 'large' ? 0.55 : tier === 'wide' ? 0.48 : tier === 'tall' ? 0.4 : 0.25;
+  if (rng.chance(moatChance)) {
+    const moatLevel = generateMoatComboCandidate(rng, pack, tier, w, h);
+    if (moatLevel) return moatLevel;
+  }
+
   const g = makeRoomSkeleton(rng, w, h, tier, pack);
   const turnstiles: TurnstileDef[] = [];
 
