@@ -4,6 +4,7 @@ import {
   analyzeLevel,
   hasOptionalMechanismBypass,
 } from '../../src/engine/analyzer.ts';
+import { orientLevelForIndex } from '../../src/engine/transform.ts';
 import { LevelDef } from '../../src/engine/types.ts';
 import { classifySizeTier, PackConfig, SizeTier } from './config.ts';
 import { sculptAndPrune } from './prune.ts';
@@ -168,15 +169,16 @@ export async function generatePack(
     const num = String(idx + 1).padStart(2, '0');
     const name = pack.names[idx % pack.names.length];
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const oriented = orientLevelForIndex(item.level, idx, pack.worldId);
     const finalLevel: LevelDef = {
       id: `gen-${pack.id}-${num}-${slug}`,
       world: pack.worldId,
       name,
       par: item.analysis.optimalMoves,
       difficulty: item.analysis.difficulty,
-      grid: item.level.grid,
-      ...(item.level.turnstiles && item.level.turnstiles.length > 0
-        ? { turnstiles: item.level.turnstiles }
+      grid: oriented.grid,
+      ...(oriented.turnstiles && oriented.turnstiles.length > 0
+        ? { turnstiles: oriented.turnstiles }
         : {}),
     };
     return { level: finalLevel, analysis: item.analysis, lineage: item.lineage };

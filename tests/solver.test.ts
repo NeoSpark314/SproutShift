@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasWalkOnlyBypass } from '../src/engine/analyzer.ts';
 import { parseLevel } from '../src/engine/parser.ts';
 import { computeExitDistanceTable, formatSolution, solveLevel } from '../src/engine/solver.ts';
+import { QuarterTurns, transformLevel } from '../src/engine/transform.ts';
 import { LevelDef } from '../src/engine/types.ts';
 
 describe('Optimal A* Solver & Precomputation', () => {
@@ -131,5 +132,35 @@ describe('Optimal A* Solver & Precomputation', () => {
     };
     expect(hasWalkOnlyBypass(walkable)).toBe(true);
     expect(hasWalkOnlyBypass(blocked)).toBe(false);
+  });
+
+  it('preserves exact optimal par across all 8 dihedral rotations and flips', () => {
+    const level: LevelDef = {
+      id: 'dihedral-check',
+      world: 5,
+      name: 'Symmetry Check',
+      grid: [
+        '##########',
+        '#1.A.~.>E#',
+        '#.....*..#',
+        '#..*.....#',
+        '#........#',
+        '##########',
+      ],
+      turnstiles: [
+        { x: 3, y: 3, arms: ['N', 'E'], linkGroup: 1 },
+        { x: 6, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+      ],
+    };
+    const basePar = solveLevel(level).optimalMoves;
+    expect(basePar).not.toBeNull();
+    for (const flipY of [false, true]) {
+      for (const q of [0, 1, 2, 3] as QuarterTurns[]) {
+        const transformed = transformLevel(level, q, flipY);
+        const solved = solveLevel(transformed);
+        expect(solved.solvable).toBe(true);
+        expect(solved.optimalMoves).toBe(basePar);
+      }
+    }
   });
 });

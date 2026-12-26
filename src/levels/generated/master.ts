@@ -2,7 +2,7 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
-  // Score: 124 | Diff: 57 | Size: 9x6 | States: 228 | Gears: 1 | Symmetry: 100%
+  // Score: 107.6 | Diff: 50 | Size: 6x9 | States: 232 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-master-01-split-valve',
     world: 7,
@@ -10,19 +10,22 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 19,
     difficulty: 57,
     grid: [
-      '#########',
-      '#.AA2~~E#',
-      '#....B..#',
-      '#.*.*...#',
-      '##.1...##',
-      '#########',
+      '######',
+      '#...##',
+      '#A.*.#',
+      '#A..1#',
+      '#2.*.#',
+      '#~B..#',
+      '#~...#',
+      '#E..##',
+      '######',
     ],
     turnstiles: [
-      { x: 2, y: 3, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 4, y: 3, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 3, y: 4, arms: ['E', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 162.4 | Diff: 65 | Size: 10x5 | States: 336 | Gears: 1 | Symmetry: 100%
+  // Score: 144.4 | Diff: 58 | Size: 10x5 | States: 336 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-master-02-twin-current',
     world: 7,
@@ -41,7 +44,7 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
       { x: 7, y: 2, arms: ['N', 'E'], linkGroup: 1 },
     ],
   },
-  // Score: 138.2 | Diff: 69 | Size: 12x8 | States: 1439 | Gears: 2 | Symmetry: 97%
+  // Score: 120.2 | Diff: 62 | Size: 8x12 | States: 1439 | Gears: 2 | Symmetry: 97%
   {
     id: 'gen-master-03-relay-shaft',
     world: 7,
@@ -49,23 +52,27 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 26,
     difficulty: 69,
     grid: [
-      '############',
-      '#1..#.2#..E#',
-      '#.*.#..##*.#',
-      '#.......~..#',
-      '#..A....B..#',
-      '#.*A.....*.#',
-      '#...#..#...#',
-      '############',
+      '########',
+      '#.....1#',
+      '#.*..*.#',
+      '#.AA...#',
+      '##...###',
+      '#......#',
+      '#.....2#',
+      '##...###',
+      '#..B~#.#',
+      '#.*..*.#',
+      '#.....E#',
+      '########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
-      { x: 9, y: 5, arms: ['N', 'E', 'S'], linkGroup: 1 },
-      { x: 9, y: 2, arms: ['E'], linkGroup: 2 },
-      { x: 2, y: 5, arms: ['S', 'W'], linkGroup: 2 },
+      { x: 5, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
+      { x: 2, y: 9, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 5, y: 9, arms: ['S'], linkGroup: 2 },
+      { x: 2, y: 2, arms: ['N', 'W'], linkGroup: 2 },
     ],
   },
-  // Score: 162.5 | Diff: 71 | Size: 10x6 | States: 306 | Gears: 1 | Symmetry: 88%
+  // Score: 144.5 | Diff: 64 | Size: 10x6 | States: 306 | Gears: 1 | Symmetry: 88%
   {
     id: 'gen-master-04-mirror-lock',
     world: 7,
@@ -74,18 +81,18 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     difficulty: 71,
     grid: [
       '##########',
-      '#1.#.#.#E#',
-      '#.AA.....#',
+      '#E#.#.#.1#',
+      '#.....AA.#',
       '#.*....*.#',
-      '#....#2..#',
+      '#..2#....#',
       '##########',
     ],
     turnstiles: [
-      { x: 2, y: 3, arms: ['E', 'W'], linkGroup: 1 },
-      { x: 7, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 7, y: 3, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 157.6 | Diff: 79 | Size: 10x8 | States: 750 | Gears: 2 | Symmetry: 92%
+  // Score: 139.6 | Diff: 72 | Size: 8x10 | States: 749 | Gears: 2 | Symmetry: 92%
   {
     id: 'gen-master-05-bridge-handshake',
     world: 7,
@@ -93,23 +100,25 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 25,
     difficulty: 79,
     grid: [
-      '##########',
-      '#.......1#',
-      '#.*..#.*.#',
-      '#....#...#',
-      '#.######.#',
-      '#.*....*.#',
-      '#2...E...#',
-      '##########',
+      '########',
+      '#1.....#',
+      '#.*.#*.#',
+      '#...#..#',
+      '#.###.E#',
+      '#...#..#',
+      '#...#..#',
+      '#.*.#*.#',
+      '#.....2#',
+      '########',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
-      { x: 7, y: 5, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 7, y: 2, arms: ['N', 'E', 'W'], linkGroup: 2 },
-      { x: 2, y: 5, arms: ['E'], linkGroup: 2 },
+      { x: 2, y: 7, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 5, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'S', 'W'], linkGroup: 2 },
+      { x: 5, y: 7, arms: ['N'], linkGroup: 2 },
     ],
   },
-  // Score: 167.1 | Diff: 82 | Size: 10x5 | States: 836 | Gears: 1 | Symmetry: 100%
+  // Score: 149.1 | Diff: 75 | Size: 10x5 | States: 836 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-master-06-tandem-bay',
     world: 7,
@@ -118,17 +127,17 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     difficulty: 82,
     grid: [
       '##########',
-      '#.1~....E#',
-      '#.A.*.*..#',
-      '##....2~##',
+      '##~2....##',
+      '#..*.*.A.#',
+      '#E....~1.#',
       '##########',
     ],
     turnstiles: [
-      { x: 4, y: 2, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 5, y: 2, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 143 | Diff: 83 | Size: 12x7 | States: 2613 | Gears: 2 | Symmetry: 92%
+  // Score: 127 | Diff: 77 | Size: 7x12 | States: 2613 | Gears: 2 | Symmetry: 92%
   {
     id: 'gen-master-07-crosswind-hall',
     world: 7,
@@ -136,22 +145,27 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 31,
     difficulty: 83,
     grid: [
-      '############',
-      '#1..#...#.E#',
-      '#.*.#..#.*.#',
-      '#...#..#...#',
-      '#.*.#..#.*.#',
-      '#...B.2>...#',
-      '############',
+      '#######',
+      '#....E#',
+      '#.*.*.#',
+      '#....##',
+      '#^###.#',
+      '#2....#',
+      '#.....#',
+      '#B#####',
+      '#.....#',
+      '#.*.*.#',
+      '#....1#',
+      '#######',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'S'], linkGroup: 1 },
-      { x: 9, y: 4, arms: ['N'], linkGroup: 1 },
-      { x: 9, y: 2, arms: ['E'], linkGroup: 2 },
-      { x: 2, y: 4, arms: ['E', 'W'], linkGroup: 2 },
+      { x: 4, y: 9, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['E'], linkGroup: 1 },
+      { x: 4, y: 2, arms: ['N'], linkGroup: 2 },
+      { x: 2, y: 9, arms: ['N', 'S'], linkGroup: 2 },
     ],
   },
-  // Score: 179 | Diff: 89 | Size: 10x6 | States: 1073 | Gears: 1 | Symmetry: 88%
+  // Score: 145 | Diff: 76 | Size: 10x6 | States: 1072 | Gears: 1 | Symmetry: 88%
   {
     id: 'gen-master-08-dual-drive',
     world: 7,
@@ -160,18 +174,18 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     difficulty: 89,
     grid: [
       '##########',
-      '#..A.2~..#',
-      '#.^A.....#',
-      '#1.*.*.#E#',
       '##.....###',
+      '#1.*.*.#E#',
+      '#.vA.....#',
+      '#..A.2~..#',
       '##########',
     ],
     turnstiles: [
-      { x: 3, y: 3, arms: ['E'], linkGroup: 1 },
-      { x: 5, y: 3, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['E'], linkGroup: 1 },
+      { x: 5, y: 2, arms: ['E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 160.2 | Diff: 91 | Size: 11x7 | States: 4140 | Gears: 2 | Symmetry: 96%
+  // Score: 142.1 | Diff: 84 | Size: 7x11 | States: 4132 | Gears: 2 | Symmetry: 96%
   {
     id: 'gen-master-09-moat-relay',
     world: 7,
@@ -179,22 +193,26 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 25,
     difficulty: 91,
     grid: [
-      '###########',
-      '#.......~E#',
-      '#1*..#..*.#',
-      '#....#....#',
-      '#.*..#..*.#',
-      '##.....2A.#',
-      '###########',
+      '#######',
+      '#.1..##',
+      '#.*.*.#',
+      '#.....#',
+      '#.....#',
+      '#.###.#',
+      '#.....#',
+      '#....2#',
+      '#~*.*A#',
+      '#E....#',
+      '#######',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
-      { x: 8, y: 4, arms: ['W'], linkGroup: 1 },
-      { x: 8, y: 2, arms: ['E', 'S'], linkGroup: 2 },
-      { x: 2, y: 4, arms: ['S'], linkGroup: 2 },
+      { x: 2, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 4, y: 8, arms: ['N'], linkGroup: 1 },
+      { x: 2, y: 8, arms: ['E', 'S'], linkGroup: 2 },
+      { x: 4, y: 2, arms: ['E'], linkGroup: 2 },
     ],
   },
-  // Score: 166 | Diff: 91 | Size: 11x7 | States: 1513 | Gears: 1 | Symmetry: 96%
+  // Score: 148 | Diff: 84 | Size: 11x7 | States: 1513 | Gears: 1 | Symmetry: 96%
   {
     id: 'gen-master-10-vertical-relay',
     world: 7,
@@ -216,7 +234,7 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
       { x: 2, y: 4, arms: ['N', 'E', 'W'] },
     ],
   },
-  // Score: 171.6 | Diff: 92 | Size: 10x5 | States: 518 | Gears: 1 | Symmetry: 100%
+  // Score: 153.6 | Diff: 85 | Size: 5x10 | States: 518 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-master-11-timber-vault',
     world: 7,
@@ -224,18 +242,23 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 25,
     difficulty: 92,
     grid: [
-      '##########',
-      '#.1...~~E#',
-      '#.AA*.*..#',
-      '##.....2##',
-      '##########',
+      '#####',
+      '##..#',
+      '#.A1#',
+      '#.A.#',
+      '#.*.#',
+      '#...#',
+      '#.*~#',
+      '#2.~#',
+      '##.E#',
+      '#####',
     ],
     turnstiles: [
-      { x: 4, y: 2, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['E'], linkGroup: 1 },
+      { x: 2, y: 4, arms: ['S', 'W'], linkGroup: 1 },
+      { x: 2, y: 6, arms: ['S'], linkGroup: 1 },
     ],
   },
-  // Score: 155.5 | Diff: 98 | Size: 10x8 | States: 3151 | Gears: 1 | Symmetry: 92%
+  // Score: 137.5 | Diff: 91 | Size: 10x8 | States: 3153 | Gears: 1 | Symmetry: 92%
   {
     id: 'gen-master-12-inner-sanctum',
     world: 7,
@@ -245,19 +268,19 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     grid: [
       '##########',
       '#........#',
-      '#1..A*...#',
-      '#....#...#',
-      '#2##..##E#',
-      '#....*...#',
-      '#..#.....#',
+      '#...*A..1#',
+      '#...#....#',
+      '#E##..##2#',
+      '#...*....#',
+      '#.....#..#',
       '##########',
     ],
     turnstiles: [
-      { x: 5, y: 2, arms: ['N', 'E'], linkGroup: 1 },
-      { x: 5, y: 5, arms: ['W'], linkGroup: 1 },
+      { x: 4, y: 2, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 4, y: 5, arms: ['E'], linkGroup: 1 },
     ],
   },
-  // Score: 195.1 | Diff: 99 | Size: 11x8 | States: 3522 | Gears: 1 | Symmetry: 85%
+  // Score: 163.9 | Diff: 92 | Size: 8x11 | States: 3558 | Gears: 1 | Symmetry: 85%
   {
     id: 'gen-master-13-twin-causeway',
     world: 7,
@@ -265,21 +288,24 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 26,
     difficulty: 99,
     grid: [
-      '###########',
-      '#....##...#',
-      '##AA.##..2#',
-      '#.BB.##...#',
-      '#^...~~.*E#',
-      '#.*...#...#',
-      '#.1..##...#',
-      '###########',
+      '########',
+      '#.2.E..#',
+      '#...*..#',
+      '#......#',
+      '####~###',
+      '####~.##',
+      '#......#',
+      '#.AB...#',
+      '#.AB.*1#',
+      '#.#.<..#',
+      '########',
     ],
     turnstiles: [
-      { x: 8, y: 4, arms: ['W'], linkGroup: 1 },
-      { x: 2, y: 5, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 4, y: 2, arms: ['S'], linkGroup: 1 },
+      { x: 5, y: 8, arms: ['N', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 193.3 | Diff: 99 | Size: 14x7 | States: 4440 | Gears: 2 | Symmetry: 97%
+  // Score: 177.3 | Diff: 96 | Size: 14x7 | States: 4440 | Gears: 2 | Symmetry: 97%
   {
     id: 'gen-master-14-vault-cascade',
     world: 7,
@@ -288,21 +314,21 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '##############',
-      '#...#...>....#',
-      '#.*.#....#.*E#',
-      '#1..#..#.#...#',
+      '#2...........#',
       '#.*.#....#.*.#',
-      '#...........2#',
+      '#...#.#..#..1#',
+      '#E*.#....#.*.#',
+      '#....<...#...#',
       '##############',
     ],
     turnstiles: [
-      { x: 2, y: 2, arms: ['E', 'W'], linkGroup: 1 },
-      { x: 11, y: 4, arms: ['E', 'S', 'W'], linkGroup: 1 },
-      { x: 11, y: 2, arms: ['N', 'S'], linkGroup: 2 },
-      { x: 2, y: 4, arms: ['S'], linkGroup: 2 },
+      { x: 11, y: 4, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
+      { x: 2, y: 4, arms: ['N', 'S'], linkGroup: 2 },
+      { x: 11, y: 2, arms: ['N'], linkGroup: 2 },
     ],
   },
-  // Score: 197.6 | Diff: 99 | Size: 13x7 | States: 7340 | Gears: 1 | Symmetry: 100%
+  // Score: 179.6 | Diff: 99 | Size: 7x13 | States: 7340 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-master-15-keystone-lock',
     world: 7,
@@ -310,20 +336,26 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 38,
     difficulty: 99,
     grid: [
-      '#############',
-      '#..1.####...#',
-      '#.*..####...#',
-      '#.B..~~~~.*E#',
-      '#.AAA####...#',
-      '#2...####...#',
-      '#############',
+      '#######',
+      '#..E..#',
+      '#..*..#',
+      '#.....#',
+      '###~###',
+      '###~###',
+      '###~###',
+      '###~###',
+      '#.A...#',
+      '#.A..1#',
+      '#.AB*.#',
+      '#2....#',
+      '#######',
     ],
     turnstiles: [
-      { x: 10, y: 3, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 2, y: 2, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 4, y: 10, arms: ['N', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 167.5 | Diff: 99 | Size: 10x9 | States: 9565 | Gears: 1 | Symmetry: 96%
+  // Score: 149.5 | Diff: 97 | Size: 10x9 | States: 9565 | Gears: 1 | Symmetry: 96%
   {
     id: 'gen-master-16-obsidian-gears',
     world: 7,
@@ -332,21 +364,21 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '##########',
-      '#...B..#.#',
-      '#...1....#',
-      '####.*.###',
-      '#......2.#',
-      '####~*.###',
-      '#........#',
       '#....E...#',
+      '#........#',
+      '####~*.###',
+      '#......2.#',
+      '####.*.###',
+      '#...1....#',
+      '#...B..#.#',
       '##########',
     ],
     turnstiles: [
-      { x: 5, y: 3, arms: ['N', 'E'], linkGroup: 1 },
-      { x: 5, y: 5, arms: ['N', 'E', 'S'], linkGroup: 1 },
+      { x: 5, y: 5, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 5, y: 3, arms: ['N', 'E', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 184.1 | Diff: 99 | Size: 14x7 | States: 2623 | Gears: 1 | Symmetry: 97%
+  // Score: 167.4 | Diff: 99 | Size: 7x14 | States: 2624 | Gears: 1 | Symmetry: 97%
   {
     id: 'gen-master-17-echo-chamber',
     world: 7,
@@ -354,20 +386,27 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 41,
     difficulty: 99,
     grid: [
-      '##############',
-      '#......#.....#',
-      '#......#.....#',
-      '#.#*.####.*.E#',
-      '#.~1A..#.....#',
-      '#.~.A..2.....#',
-      '##############',
+      '#######',
+      '#.....#',
+      '#..#~~#',
+      '#..*1.#',
+      '#...AA#',
+      '#..#..#',
+      '#..#..#',
+      '#####2#',
+      '#..#..#',
+      '#.....#',
+      '#..*..#',
+      '#.....#',
+      '#..E..#',
+      '#######',
     ],
     turnstiles: [
-      { x: 3, y: 3, arms: ['N', 'E'], linkGroup: 1 },
-      { x: 10, y: 3, arms: ['N', 'S', 'W'], linkGroup: 1 },
+      { x: 3, y: 3, arms: ['S', 'W'], linkGroup: 1 },
+      { x: 3, y: 10, arms: ['N', 'E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 176.8 | Diff: 99 | Size: 11x9 | States: 5284 | Gears: 1 | Symmetry: 97%
+  // Score: 158.8 | Diff: 99 | Size: 11x9 | States: 5284 | Gears: 1 | Symmetry: 97%
   {
     id: 'gen-master-18-deep-foundry',
     world: 7,
@@ -390,7 +429,7 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
       { x: 2, y: 6, arms: ['S'], linkGroup: 2 },
     ],
   },
-  // Score: 184.5 | Diff: 99 | Size: 10x6 | States: 9295 | Gears: 1 | Symmetry: 94%
+  // Score: 166.5 | Diff: 99 | Size: 6x10 | States: 9293 | Gears: 1 | Symmetry: 94%
   {
     id: 'gen-master-19-sovereign-gate',
     world: 7,
@@ -398,19 +437,23 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     par: 45,
     difficulty: 99,
     grid: [
-      '##########',
-      '#.#1...~E#',
-      '#..B...A.#',
-      '#...*.*..#',
-      '##.....2##',
-      '##########',
+      '######',
+      '##...#',
+      '#...##',
+      '#..B1#',
+      '#.*..#',
+      '#....#',
+      '#.*..#',
+      '#2.A~#',
+      '##..E#',
+      '######',
     ],
     turnstiles: [
-      { x: 4, y: 3, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 6, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 2, y: 4, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 2, y: 6, arms: ['N', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 194.5 | Diff: 99 | Size: 14x8 | States: 3608 | Gears: 1 | Symmetry: 97%
+  // Score: 161.1 | Diff: 99 | Size: 14x8 | States: 3648 | Gears: 1 | Symmetry: 97%
   {
     id: 'gen-master-20-vault-citadel',
     world: 7,
@@ -419,17 +462,17 @@ export const GENERATED_MASTER_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '##############',
-      '#..1#....#..E#',
-      '#BB.#....#.2.#',
-      '#...#........#',
-      '#.*A~......*.#',
-      '#..A>........#',
+      '#E..#....#1..#',
+      '#.2.#....#.BB#',
+      '#........#...#',
+      '#.*......~A*.#',
+      '#........<A..#',
       '#..##....##..#',
       '##############',
     ],
     turnstiles: [
-      { x: 2, y: 4, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 11, y: 4, arms: ['E'], linkGroup: 1 },
+      { x: 11, y: 4, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 2, y: 4, arms: ['W'], linkGroup: 1 },
     ],
   },
 ];

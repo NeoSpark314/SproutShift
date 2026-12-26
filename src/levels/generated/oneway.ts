@@ -2,7 +2,7 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
-  // Score: 123 | Diff: 60 | Size: 10x9 | States: 168 | Gears: 0 | Symmetry: 79%
+  // Score: 107 | Diff: 54 | Size: 10x9 | States: 168 | Gears: 0 | Symmetry: 79%
   {
     id: 'gen-oneway-01-slipstream',
     world: 6,
@@ -12,16 +12,16 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     grid: [
       '##########',
       '#....##..#',
-      '#~B1.##..#',
-      '#.^#.##..#',
-      '#.AA.###.#',
-      '#.A..~~.E#',
       '#....~.#.#',
+      '#.A..~~.E#',
+      '#.AA.###.#',
+      '#.v#.##..#',
+      '#~B1.##..#',
       '#....##..#',
       '##########',
     ],
   },
-  // Score: 148.9 | Diff: 87 | Size: 11x8 | States: 2904 | Gears: 0 | Symmetry: 78%
+  // Score: 132.9 | Diff: 81 | Size: 8x11 | States: 2888 | Gears: 0 | Symmetry: 78%
   {
     id: 'gen-oneway-02-diode-gate',
     world: 6,
@@ -29,17 +29,20 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 28,
     difficulty: 87,
     grid: [
-      '###########',
-      '#....###..#',
-      '#.^#.###..#',
-      '#.AA.####.#',
-      '#.1..~~~.E#',
-      '#.B..####.#',
-      '#....###..#',
-      '###########',
+      '########',
+      '#......#',
+      '#.<A1B.#',
+      '#.#A...#',
+      '#......#',
+      '####~###',
+      '####~###',
+      '####~###',
+      '#..#.#.#',
+      '#...E..#',
+      '########',
     ],
   },
-  // Score: 150.1 | Diff: 89 | Size: 11x8 | States: 2587 | Gears: 0 | Symmetry: 85%
+  // Score: 134.1 | Diff: 83 | Size: 11x8 | States: 2587 | Gears: 0 | Symmetry: 85%
   {
     id: 'gen-oneway-03-no-return',
     world: 6,
@@ -57,7 +60,7 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
       '###########',
     ],
   },
-  // Score: 157.9 | Diff: 89 | Size: 12x9 | States: 2462 | Gears: 0 | Symmetry: 97%
+  // Score: 141.9 | Diff: 83 | Size: 9x12 | States: 2463 | Gears: 0 | Symmetry: 97%
   {
     id: 'gen-oneway-04-check-valve',
     world: 6,
@@ -65,18 +68,21 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 30,
     difficulty: 89,
     grid: [
-      '############',
-      '#....####..#',
-      '#.^#.####..#',
-      '#.B..#####.#',
-      '#1...~~~~.E#',
-      '#.AAA#####.#',
-      '#....####..#',
-      '#....####..#',
-      '############',
+      '#########',
+      '#...1...#',
+      '#..A.B>.#',
+      '#..A..#.#',
+      '#..A....#',
+      '####~####',
+      '####~####',
+      '####~####',
+      '####~####',
+      '#..#.#..#',
+      '#...E...#',
+      '#########',
     ],
   },
-  // Score: 153.9 | Diff: 92 | Size: 13x7 | States: 4877 | Gears: 0 | Symmetry: 78%
+  // Score: 137.9 | Diff: 86 | Size: 13x7 | States: 4878 | Gears: 0 | Symmetry: 78%
   {
     id: 'gen-oneway-05-drift-timber',
     world: 6,
@@ -85,15 +91,15 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     difficulty: 92,
     grid: [
       '#############',
-      '#......####.#',
-      '#......~~~.E#',
-      '#.BAA..####.#',
-      '#..#v#.###..#',
-      '#1.....###..#',
+      '#.####......#',
+      '#E.~~~......#',
+      '#.####..AAB.#',
+      '#..###.#v#..#',
+      '#..###.....1#',
       '#############',
     ],
   },
-  // Score: 157.6 | Diff: 94 | Size: 12x9 | States: 1187 | Gears: 0 | Symmetry: 80%
+  // Score: 141.6 | Diff: 88 | Size: 9x12 | States: 1187 | Gears: 0 | Symmetry: 80%
   {
     id: 'gen-oneway-06-eddy-loop',
     world: 6,
@@ -101,18 +107,21 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 37,
     difficulty: 94,
     grid: [
-      '############',
-      '#....####..#',
-      '#.#..#####.#',
-      '#....~~~~..#',
-      '#.AAA#####.#',
-      '#1v#.####..#',
-      '#.B..####.E#',
-      '#....####..#',
-      '############',
+      '#########',
+      '#.....E.#',
+      '#.#.#...#',
+      '###~#####',
+      '###~#####',
+      '###~#####',
+      '###~#####',
+      '#...A...#',
+      '#...A#..#',
+      '#.#.A>B.#',
+      '#....1..#',
+      '#########',
     ],
   },
-  // Score: 157.5 | Diff: 94 | Size: 12x8 | States: 1231 | Gears: 0 | Symmetry: 77%
+  // Score: 141.5 | Diff: 88 | Size: 12x8 | States: 1233 | Gears: 0 | Symmetry: 77%
   {
     id: 'gen-oneway-07-tide-switch',
     world: 6,
@@ -121,16 +130,16 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     difficulty: 94,
     grid: [
       '############',
-      '#....####..#',
-      '#.B..####..#',
-      '#.^#.####..#',
-      '#.AAA#####.#',
-      '#.1..~~~~.E#',
-      '#....#####.#',
+      '#.#####....#',
+      '#E.~~~~..1.#',
+      '#.#####AAA.#',
+      '#..####.#v.#',
+      '#..####..B.#',
+      '#..####....#',
       '############',
     ],
   },
-  // Score: 157 | Diff: 96 | Size: 14x7 | States: 15125 | Gears: 0 | Symmetry: 90%
+  // Score: 142.7 | Diff: 90 | Size: 7x14 | States: 15127 | Gears: 0 | Symmetry: 90%
   {
     id: 'gen-oneway-08-stone-weir',
     world: 6,
@@ -138,16 +147,23 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 34,
     difficulty: 96,
     grid: [
-      '##############',
-      '#...>....##..#',
-      '#.B.#.A..###.#',
-      '#1B...A..~~.E#',
-      '#........~~#.#',
-      '#........##..#',
-      '##############',
+      '#######',
+      '#..E..#',
+      '#.#.#.#',
+      '##~~###',
+      '##~~###',
+      '#.....#',
+      '#.....#',
+      '#..AA.#',
+      '#.....#',
+      '#...#^#',
+      '#.....#',
+      '#..BB.#',
+      '#..1..#',
+      '#######',
     ],
   },
-  // Score: 152.4 | Diff: 96 | Size: 11x8 | States: 2784 | Gears: 0 | Symmetry: 85%
+  // Score: 136.4 | Diff: 90 | Size: 11x8 | States: 2784 | Gears: 0 | Symmetry: 85%
   {
     id: 'gen-oneway-09-valve-court',
     world: 6,
@@ -157,15 +173,15 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     grid: [
       '###########',
       '#....###..#',
-      '#.AA.####.#',
-      '#.AA.~~~.E#',
+      '#.^#.###..#',
       '#.B1.~~##.#',
-      '#.v#.###..#',
+      '#.AA.~~~.E#',
+      '#.AA.####.#',
       '#....###..#',
       '###########',
     ],
   },
-  // Score: 156.3 | Diff: 96 | Size: 11x7 | States: 3384 | Gears: 0 | Symmetry: 91%
+  // Score: 140.3 | Diff: 90 | Size: 7x11 | States: 3376 | Gears: 0 | Symmetry: 91%
   {
     id: 'gen-oneway-10-crossflow',
     world: 6,
@@ -173,16 +189,20 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 39,
     difficulty: 96,
     grid: [
-      '###########',
-      '#.<...##.E#',
-      '#.BA..###.#',
-      '#1BA..~~..#',
-      '#.....~~#.#',
-      '#.....##..#',
-      '###########',
+      '#######',
+      '#..1..#',
+      '#^BB..#',
+      '#.AA..#',
+      '#.....#',
+      '#.....#',
+      '###~~##',
+      '###~~##',
+      '#.#.#.#',
+      '#E....#',
+      '#######',
     ],
   },
-  // Score: 162.7 | Diff: 97 | Size: 13x8 | States: 1830 | Gears: 0 | Symmetry: 76%
+  // Score: 146.7 | Diff: 91 | Size: 13x8 | States: 1830 | Gears: 0 | Symmetry: 76%
   {
     id: 'gen-oneway-11-canal-causeway',
     world: 6,
@@ -200,7 +220,7 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
       '#############',
     ],
   },
-  // Score: 153.8 | Diff: 99 | Size: 13x7 | States: 9282 | Gears: 0 | Symmetry: 78%
+  // Score: 137.8 | Diff: 95 | Size: 7x13 | States: 9274 | Gears: 0 | Symmetry: 78%
   {
     id: 'gen-oneway-12-sluice-tower',
     world: 6,
@@ -208,16 +228,22 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 36,
     difficulty: 99,
     grid: [
-      '#############',
-      '#......####.#',
-      '#......~~~.E#',
-      '#.BCAA.#.##.#',
-      '#.#v#..###..#',
-      '#...1..###..#',
-      '#############',
+      '#######',
+      '#.....#',
+      '#.#B..#',
+      '#.<C..#',
+      '#1#A..#',
+      '#..A..#',
+      '#.....#',
+      '####~##',
+      '###.~##',
+      '####~##',
+      '#..#.##',
+      '#...E.#',
+      '#######',
     ],
   },
-  // Score: 154.2 | Diff: 99 | Size: 13x8 | States: 9671 | Gears: 0 | Symmetry: 82%
+  // Score: 138.2 | Diff: 95 | Size: 13x8 | States: 9672 | Gears: 0 | Symmetry: 82%
   {
     id: 'gen-oneway-13-timber-lock',
     world: 6,
@@ -226,16 +252,16 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '#############',
-      '#......###.E#',
-      '#..#B..####.#',
-      '#...1..~~~..#',
-      '#..AA..####.#',
-      '#..#v#.###..#',
-      '#......###..#',
+      '#E.###......#',
+      '#.####..B#..#',
+      '#..~~~..1...#',
+      '#.####..AA..#',
+      '#..###.#v#..#',
+      '#..###......#',
       '#############',
     ],
   },
-  // Score: 160.4 | Diff: 99 | Size: 14x8 | States: 3667 | Gears: 0 | Symmetry: 78%
+  // Score: 144.4 | Diff: 93 | Size: 8x14 | States: 3667 | Gears: 0 | Symmetry: 78%
   {
     id: 'gen-oneway-14-ring-current',
     world: 6,
@@ -243,17 +269,23 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 37,
     difficulty: 99,
     grid: [
-      '##############',
-      '#......#####.#',
-      '#......~~~~.E#',
-      '#..1AAA#####.#',
-      '#..#v#.####..#',
-      '#..B...####..#',
-      '#......####..#',
-      '##############',
+      '########',
+      '#.E....#',
+      '##.#...#',
+      '##~#####',
+      '##~#####',
+      '##~#####',
+      '##~#####',
+      '#..A...#',
+      '#..A#..#',
+      '#..A>..#',
+      '#..1#B.#',
+      '#......#',
+      '#......#',
+      '########',
     ],
   },
-  // Score: 160 | Diff: 99 | Size: 12x9 | States: 1570 | Gears: 0 | Symmetry: 83%
+  // Score: 144 | Diff: 93 | Size: 12x9 | States: 1571 | Gears: 0 | Symmetry: 83%
   {
     id: 'gen-oneway-15-floodgate-yard',
     world: 6,
@@ -262,17 +294,17 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '############',
-      '#....####..#',
-      '#....####..#',
-      '#.B..####..#',
-      '#.^#.####..#',
-      '#.AAA#####.#',
-      '#....~~~~..#',
-      '#..1.#####E#',
+      '#E#####.1..#',
+      '#..~~~~....#',
+      '#.#####AAA.#',
+      '#..####.#v.#',
+      '#..####..B.#',
+      '#..####....#',
+      '#..####....#',
       '############',
     ],
   },
-  // Score: 159.4 | Diff: 99 | Size: 14x8 | States: 9746 | Gears: 0 | Symmetry: 78%
+  // Score: 141.9 | Diff: 99 | Size: 8x14 | States: 9740 | Gears: 0 | Symmetry: 78%
   {
     id: 'gen-oneway-16-lock-cascade',
     world: 6,
@@ -280,17 +312,23 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 41,
     difficulty: 99,
     grid: [
-      '##############',
-      '#.......###..#',
-      '#...AA..####.#',
-      '#...AA..~~~..#',
-      '#.B..#..~~##.#',
-      '#.v#.######..#',
-      '#.1.....###.E#',
-      '##############',
+      '########',
+      '#E.....#',
+      '#..#.#.#',
+      '####~###',
+      '###~~###',
+      '###~~###',
+      '#.#....#',
+      '#.#....#',
+      '#.##AA.#',
+      '#...AA.#',
+      '#.#....#',
+      '#1<B...#',
+      '#......#',
+      '########',
     ],
   },
-  // Score: 160.7 | Diff: 99 | Size: 11x9 | States: 3181 | Gears: 0 | Symmetry: 78%
+  // Score: 144.7 | Diff: 99 | Size: 11x9 | States: 3181 | Gears: 0 | Symmetry: 78%
   {
     id: 'gen-oneway-17-split-channel',
     world: 6,
@@ -299,17 +337,17 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '###########',
-      '#....###E.#',
-      '#.B.1###..#',
-      '#.^#.###..#',
-      '#.AA.####.#',
-      '#.AA.~~~..#',
-      '#....~~##.#',
       '#....###..#',
+      '#....~~##.#',
+      '#.AA.~~~..#',
+      '#.AA.####.#',
+      '#.v#.###..#',
+      '#.B.1###..#',
+      '#....###E.#',
       '###########',
     ],
   },
-  // Score: 164.4 | Diff: 99 | Size: 14x7 | States: 12729 | Gears: 0 | Symmetry: 80%
+  // Score: 148.4 | Diff: 99 | Size: 7x14 | States: 12731 | Gears: 0 | Symmetry: 80%
   {
     id: 'gen-oneway-18-basin-bridge',
     world: 6,
@@ -317,16 +355,23 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 46,
     difficulty: 99,
     grid: [
-      '##############',
-      '#.......####E#',
-      '#..AAB..~~~..#',
-      '#..AA...~~##.#',
-      '#..1#v#.###..#',
-      '#.......###..#',
-      '##############',
+      '#######',
+      '#.....#',
+      '#.....#',
+      '#.AA1.#',
+      '#.AA#.#',
+      '#.B.>.#',
+      '#...#.#',
+      '#.....#',
+      '##~~###',
+      '##~~###',
+      '##~####',
+      '##.#..#',
+      '#E....#',
+      '#######',
     ],
   },
-  // Score: 161.5 | Diff: 99 | Size: 12x7 | States: 3791 | Gears: 0 | Symmetry: 72%
+  // Score: 145.5 | Diff: 99 | Size: 12x7 | States: 3791 | Gears: 0 | Symmetry: 72%
   {
     id: 'gen-oneway-19-tidal-spire',
     world: 6,
@@ -343,7 +388,7 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
       '############',
     ],
   },
-  // Score: 160.9 | Diff: 99 | Size: 14x7 | States: 2629 | Gears: 0 | Symmetry: 67%
+  // Score: 144.9 | Diff: 99 | Size: 7x14 | States: 2627 | Gears: 0 | Symmetry: 67%
   {
     id: 'gen-oneway-20-current-citadel',
     world: 6,
@@ -351,13 +396,20 @@ export const GENERATED_ONEWAY_LEVELS: readonly LevelDef[] = [
     par: 54,
     difficulty: 99,
     grid: [
-      '##############',
-      '#.....######.#',
-      '#..AAA.~~~~.E#',
-      '##B#...#######',
-      '#..#v#.#######',
-      '#.1....#######',
-      '##############',
+      '#######',
+      '#..#..#',
+      '#1.B..#',
+      '#.##A.#',
+      '#.<.A.#',
+      '#.#.A.#',
+      '#....##',
+      '####~##',
+      '####~##',
+      '####~##',
+      '####~##',
+      '####.##',
+      '####E.#',
+      '#######',
     ],
   },
 ];

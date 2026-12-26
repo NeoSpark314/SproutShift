@@ -2,7 +2,7 @@
 import { LevelDef } from '../../engine/types.ts';
 
 export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
-  // Score: 112.9 | Diff: 29 | Size: 10x5 | States: 16 | Gears: 1 | Symmetry: 92%
+  // Score: 94.9 | Diff: 22 | Size: 5x10 | States: 16 | Gears: 1 | Symmetry: 92%
   {
     id: 'gen-gears-01-coupled-shaft',
     world: 5,
@@ -10,18 +10,23 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 10,
     difficulty: 29,
     grid: [
-      '##########',
-      '#....#..E#',
-      '#..*..*..#',
-      '#.1......#',
-      '##########',
+      '#####',
+      '#..E#',
+      '#...#',
+      '#.*.#',
+      '#..##',
+      '#...#',
+      '#.*.#',
+      '#1..#',
+      '#...#',
+      '#####',
     ],
     turnstiles: [
-      { x: 3, y: 2, arms: ['N', 'S'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 2, y: 6, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 3, arms: ['N', 'E'], linkGroup: 1 },
     ],
   },
-  // Score: 108.1 | Diff: 31 | Size: 9x5 | States: 26 | Gears: 1 | Symmetry: 100%
+  // Score: 90.1 | Diff: 24 | Size: 9x5 | States: 26 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-02-teal-twin',
     world: 5,
@@ -30,17 +35,17 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 31,
     grid: [
       '#########',
-      '#...#..E#',
-      '#.*...*.#',
       '#1..#...#',
+      '#.*...*.#',
+      '#...#..E#',
       '#########',
     ],
     turnstiles: [
       { x: 2, y: 2, arms: ['W'], linkGroup: 1 },
-      { x: 6, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 6, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 113.1 | Diff: 55 | Size: 10x6 | States: 163 | Gears: 1 | Symmetry: 94%
+  // Score: 95.1 | Diff: 48 | Size: 6x10 | States: 163 | Gears: 1 | Symmetry: 94%
   {
     id: 'gen-gears-03-remote-latch',
     world: 5,
@@ -48,19 +53,23 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 20,
     difficulty: 55,
     grid: [
-      '##########',
-      '#..B...#E#',
-      '#.~B..A..#',
-      '#.*....*.#',
-      '#..1.....#',
-      '##########',
+      '######',
+      '#....#',
+      '#.~*.#',
+      '#BB.1#',
+      '#....#',
+      '#....#',
+      '#.A..#',
+      '##.*.#',
+      '#E...#',
+      '######',
     ],
     turnstiles: [
-      { x: 2, y: 3, arms: ['E', 'W'], linkGroup: 1 },
-      { x: 7, y: 3, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['N', 'S'], linkGroup: 1 },
+      { x: 3, y: 7, arms: ['N', 'E', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 118.4 | Diff: 55 | Size: 10x6 | States: 94 | Gears: 1 | Symmetry: 100%
+  // Score: 100.4 | Diff: 48 | Size: 10x6 | States: 94 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-04-gearbox-lock',
     world: 5,
@@ -80,7 +89,7 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
       { x: 7, y: 3, arms: ['N', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 161.7 | Diff: 86 | Size: 11x8 | States: 563 | Gears: 1 | Symmetry: 96%
+  // Score: 143.7 | Diff: 79 | Size: 8x11 | States: 563 | Gears: 1 | Symmetry: 96%
   {
     id: 'gen-gears-05-pinion-gate',
     world: 5,
@@ -88,21 +97,24 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 33,
     difficulty: 86,
     grid: [
-      '###########',
-      '#....##...#',
-      '#.AA.##...#',
-      '#.A..~~.*E#',
-      '#....~#...#',
-      '#.*..##...#',
-      '#1.B.##...#',
-      '###########',
+      '########',
+      '#1.....#',
+      '#.*.AA.#',
+      '#B...A.#',
+      '#......#',
+      '###~~###',
+      '####~###',
+      '#......#',
+      '#...*..#',
+      '#...E..#',
+      '########',
     ],
     turnstiles: [
-      { x: 8, y: 3, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 2, y: 5, arms: ['N', 'S', 'W'], linkGroup: 1 },
+      { x: 4, y: 8, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 182.3 | Diff: 89 | Size: 12x8 | States: 8198 | Gears: 1 | Symmetry: 87%
+  // Score: 164.3 | Diff: 82 | Size: 12x8 | States: 8199 | Gears: 1 | Symmetry: 87%
   {
     id: 'gen-gears-06-timber-drive',
     world: 5,
@@ -111,20 +123,20 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 89,
     grid: [
       '############',
-      '#...1.##..E#',
-      '#.AB..~~.*.#',
-      '#.AB..~~...#',
-      '#.....##...#',
-      '#..*..##...#',
-      '#.....##...#',
+      '#E..##.1...#',
+      '#.*.~~..BA.#',
+      '#...~~..BA.#',
+      '#...##.....#',
+      '#...##..*..#',
+      '#...##.....#',
       '############',
     ],
     turnstiles: [
-      { x: 9, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
-      { x: 3, y: 5, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'S', 'W'], linkGroup: 1 },
+      { x: 8, y: 5, arms: ['E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 171 | Diff: 93 | Size: 12x7 | States: 1961 | Gears: 1 | Symmetry: 88%
+  // Score: 147.5 | Diff: 86 | Size: 7x12 | States: 1962 | Gears: 1 | Symmetry: 88%
   {
     id: 'gen-gears-07-sync-gallery',
     world: 5,
@@ -132,20 +144,25 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 30,
     difficulty: 93,
     grid: [
-      '############',
-      '#....###...#',
-      '#.AA.~~~.*E#',
-      '#.B1.###...#',
-      '#.*..###...#',
-      '#....###...#',
-      '############',
+      '#######',
+      '#.E...#',
+      '#.*...#',
+      '#.....#',
+      '##~####',
+      '##~####',
+      '##~####',
+      '#.....#',
+      '#.A1..#',
+      '#.AB*.#',
+      '#.....#',
+      '#######',
     ],
     turnstiles: [
-      { x: 9, y: 2, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 2, y: 4, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['S', 'W'], linkGroup: 1 },
+      { x: 4, y: 9, arms: ['N', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 181.1 | Diff: 97 | Size: 11x8 | States: 4508 | Gears: 1 | Symmetry: 85%
+  // Score: 163.1 | Diff: 90 | Size: 11x8 | States: 4509 | Gears: 1 | Symmetry: 85%
   {
     id: 'gen-gears-08-bridge-ratchet',
     world: 5,
@@ -154,20 +171,20 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 97,
     grid: [
       '###########',
-      '#.1..##...#',
-      '#.*..##...#',
-      '#..B.##..E#',
-      '#.AB.~~.*.#',
-      '#.A..~~...#',
-      '#....##...#',
+      '#...##....#',
+      '#...~~..A.#',
+      '#.*.~~.BA.#',
+      '#E..##.B..#',
+      '#...##..*.#',
+      '#...##..1.#',
       '###########',
     ],
     turnstiles: [
-      { x: 8, y: 4, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 2, y: 2, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 3, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 8, y: 5, arms: ['E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 184.1 | Diff: 98 | Size: 14x7 | States: 5153 | Gears: 1 | Symmetry: 90%
+  // Score: 166.1 | Diff: 91 | Size: 7x14 | States: 5153 | Gears: 1 | Symmetry: 90%
   {
     id: 'gen-gears-09-vertical-drive',
     world: 5,
@@ -175,20 +192,27 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 31,
     difficulty: 98,
     grid: [
-      '##############',
-      '#......###...#',
-      '#.#.*..###...#',
-      '#1.AA..~~~.*E#',
-      '#.BAA..~~#...#',
-      '#......###...#',
-      '##############',
+      '#######',
+      '#..E..#',
+      '#..*..#',
+      '#.....#',
+      '###~###',
+      '##~~###',
+      '##~~###',
+      '#.....#',
+      '#.....#',
+      '#.AA*.#',
+      '#.AA..#',
+      '#.B.#.#',
+      '#..1..#',
+      '#######',
     ],
     turnstiles: [
-      { x: 11, y: 3, arms: ['N', 'S', 'W'], linkGroup: 1 },
-      { x: 4, y: 2, arms: ['N', 'E', 'W'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 4, y: 9, arms: ['N', 'E', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 192.8 | Diff: 99 | Size: 12x8 | States: 7077 | Gears: 1 | Symmetry: 90%
+  // Score: 174.8 | Diff: 97 | Size: 12x8 | States: 6888 | Gears: 1 | Symmetry: 90%
   {
     id: 'gen-gears-10-twin-spindle',
     world: 5,
@@ -197,20 +221,20 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '############',
-      '#....###..E#',
-      '#.AA.###.*.#',
-      '#.BC.~~~...#',
-      '#....#.#.#.#',
-      '#.*..###...#',
       '#1...###...#',
+      '#.*..###...#',
+      '#....#.#.#.#',
+      '#.BC.~~~...#',
+      '#.AA.###.*.#',
+      '#....###..E#',
       '############',
     ],
     turnstiles: [
-      { x: 9, y: 2, arms: ['E', 'S'], linkGroup: 1 },
-      { x: 2, y: 5, arms: ['N', 'E', 'S'], linkGroup: 1 },
+      { x: 9, y: 5, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 2, y: 2, arms: ['N', 'E', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 187.6 | Diff: 99 | Size: 12x8 | States: 3806 | Gears: 1 | Symmetry: 87%
+  // Score: 169.6 | Diff: 98 | Size: 8x12 | States: 3808 | Gears: 1 | Symmetry: 87%
   {
     id: 'gen-gears-11-countershaft',
     world: 5,
@@ -218,21 +242,25 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 33,
     difficulty: 99,
     grid: [
-      '############',
-      '#.....##...#',
-      '#1B*~.##...#',
-      '#.....##...#',
-      '#.....~~.*.#',
-      '#.#AA~~#..E#',
-      '#..A..##...#',
-      '############',
+      '########',
+      '#.1....#',
+      '#.B..#.#',
+      '#.*..AA#',
+      '#.~..A.#',
+      '#....~.#',
+      '####~~##',
+      '####~###',
+      '#......#',
+      '#...*..#',
+      '#....E.#',
+      '########',
     ],
     turnstiles: [
-      { x: 9, y: 4, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 3, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 4, y: 9, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 2, y: 3, arms: ['S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 185.9 | Diff: 99 | Size: 14x7 | States: 4112 | Gears: 1 | Symmetry: 100%
+  // Score: 167.9 | Diff: 92 | Size: 14x7 | States: 4112 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-12-sprocket-moat',
     world: 5,
@@ -253,7 +281,7 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
       { x: 3, y: 4, arms: ['E', 'S'], linkGroup: 1 },
     ],
   },
-  // Score: 191.3 | Diff: 99 | Size: 13x8 | States: 12804 | Gears: 1 | Symmetry: 85%
+  // Score: 173.3 | Diff: 99 | Size: 8x13 | States: 12784 | Gears: 1 | Symmetry: 85%
   {
     id: 'gen-gears-13-clockwork-tower',
     world: 5,
@@ -261,21 +289,26 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 35,
     difficulty: 99,
     grid: [
-      '#############',
-      '#.....###...#',
-      '#..*.####...#',
-      '#....1###...#',
-      '#..AA.###...#',
-      '##B...~~~.*E#',
-      '#.....###...#',
-      '#############',
+      '########',
+      '#.#....#',
+      '#.B....#',
+      '#..A.*.#',
+      '#..A...#',
+      '#...1#.#',
+      '##~#####',
+      '##~#####',
+      '##~#####',
+      '#......#',
+      '#.*....#',
+      '#.E....#',
+      '########',
     ],
     turnstiles: [
-      { x: 10, y: 5, arms: ['N', 'W'], linkGroup: 1 },
-      { x: 3, y: 2, arms: ['E', 'S'], linkGroup: 1 },
+      { x: 2, y: 10, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 5, y: 3, arms: ['S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 199.5 | Diff: 99 | Size: 13x7 | States: 11755 | Gears: 1 | Symmetry: 93%
+  // Score: 181.5 | Diff: 99 | Size: 13x7 | States: 11756 | Gears: 1 | Symmetry: 93%
   {
     id: 'gen-gears-14-beam-flywheel',
     world: 5,
@@ -284,19 +317,19 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '#############',
-      '#....1.##...#',
-      '#...B..##...#',
-      '#.A.B..~~...#',
-      '#.A.*..~~.*.#',
-      '#......##..E#',
+      '#...##.1....#',
+      '#...##..B...#',
+      '#...~~..B.A.#',
+      '#.*.~~..*.A.#',
+      '#E..##......#',
       '#############',
     ],
     turnstiles: [
-      { x: 10, y: 4, arms: ['E', 'S', 'W'], linkGroup: 1 },
-      { x: 4, y: 4, arms: ['E', 'W'], linkGroup: 1 },
+      { x: 2, y: 4, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 8, y: 4, arms: ['E', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 178.9 | Diff: 99 | Size: 13x7 | States: 3705 | Gears: 1 | Symmetry: 93%
+  // Score: 160.9 | Diff: 99 | Size: 7x13 | States: 3703 | Gears: 1 | Symmetry: 93%
   {
     id: 'gen-gears-15-cog-bridge',
     world: 5,
@@ -304,20 +337,26 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 39,
     difficulty: 99,
     grid: [
-      '#############',
-      '#.....###...#',
-      '#.B*..###...#',
-      '#.AA1.~~~.*E#',
-      '#.AA..~~#...#',
-      '#.....###...#',
-      '#############',
+      '#######',
+      '#..E..#',
+      '#..*..#',
+      '#.....#',
+      '###~###',
+      '###~~##',
+      '###~~##',
+      '#.....#',
+      '#..1..#',
+      '#.*AA.#',
+      '#.BAA.#',
+      '#.....#',
+      '#######',
     ],
     turnstiles: [
-      { x: 10, y: 3, arms: ['N', 'S', 'W'], linkGroup: 1 },
-      { x: 3, y: 2, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 3, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 2, y: 9, arms: ['N', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 200.8 | Diff: 99 | Size: 13x8 | States: 9465 | Gears: 1 | Symmetry: 94%
+  // Score: 182.8 | Diff: 99 | Size: 13x8 | States: 9466 | Gears: 1 | Symmetry: 94%
   {
     id: 'gen-gears-16-meshed-sanctum',
     world: 5,
@@ -326,20 +365,20 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '#############',
-      '#......##..E#',
-      '#.#B#..##.*.#',
-      '#..B...~~...#',
-      '#.A....~~...#',
-      '#.A.*..##...#',
-      '#...1..##...#',
+      '#...##..1...#',
+      '#...##..*.A.#',
+      '#...~~....A.#',
+      '#...~~...B..#',
+      '#.*.##..#B#.#',
+      '#E..##......#',
       '#############',
     ],
     turnstiles: [
-      { x: 10, y: 2, arms: ['N', 'E'], linkGroup: 1 },
-      { x: 4, y: 5, arms: ['N', 'E', 'W'], linkGroup: 1 },
+      { x: 2, y: 5, arms: ['S', 'W'], linkGroup: 1 },
+      { x: 8, y: 2, arms: ['E', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 175.3 | Diff: 99 | Size: 10x8 | States: 4534 | Gears: 1 | Symmetry: 100%
+  // Score: 157.3 | Diff: 97 | Size: 8x10 | States: 4527 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-17-double-ratchet',
     world: 5,
@@ -347,21 +386,23 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 45,
     difficulty: 99,
     grid: [
-      '##########',
-      '#.....1~E#',
-      '####.*.###',
-      '#...AB...#',
-      '#........#',
-      '####.*.###',
-      '#........#',
-      '##########',
+      '########',
+      '#.#..#E#',
+      '#.#..#~#',
+      '#.....1#',
+      '#.*.B*.#',
+      '#...A..#',
+      '#.#..#.#',
+      '#.#..#.#',
+      '#.#..#.#',
+      '########',
     ],
     turnstiles: [
-      { x: 5, y: 2, arms: ['N'], linkGroup: 1 },
-      { x: 5, y: 5, arms: ['E', 'S', 'W'], linkGroup: 1 },
+      { x: 5, y: 4, arms: ['E'], linkGroup: 1 },
+      { x: 2, y: 4, arms: ['N', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 183.8 | Diff: 99 | Size: 9x8 | States: 6558 | Gears: 1 | Symmetry: 100%
+  // Score: 165.8 | Diff: 99 | Size: 9x8 | States: 6558 | Gears: 1 | Symmetry: 100%
   {
     id: 'gen-gears-18-iron-foundry',
     world: 5,
@@ -370,20 +411,20 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     difficulty: 99,
     grid: [
       '#########',
-      '#.....~E#',
-      '###.*1###',
-      '#.B.....#',
-      '#..A....#',
-      '###.*.###',
       '#.~.....#',
+      '###.*.###',
+      '#..A....#',
+      '#.B.....#',
+      '###.*1###',
+      '#.....~E#',
       '#########',
     ],
     turnstiles: [
-      { x: 4, y: 2, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 4, y: 5, arms: ['E'], linkGroup: 1 },
+      { x: 4, y: 5, arms: ['N', 'W'], linkGroup: 1 },
+      { x: 4, y: 2, arms: ['E'], linkGroup: 1 },
     ],
   },
-  // Score: 184.6 | Diff: 99 | Size: 13x7 | States: 6674 | Gears: 1 | Symmetry: 85%
+  // Score: 166.6 | Diff: 99 | Size: 7x13 | States: 6675 | Gears: 1 | Symmetry: 85%
   {
     id: 'gen-gears-19-chrono-causeway',
     world: 5,
@@ -391,20 +432,26 @@ export const GENERATED_GEARS_LEVELS: readonly LevelDef[] = [
     par: 49,
     difficulty: 99,
     grid: [
-      '#############',
-      '#..1...##...#',
-      '#~AAB..~~...#',
-      '#.A....~#.*E#',
-      '##..*..##..##',
-      '#......##...#',
-      '#############',
+      '#######',
+      '#.~.#.#',
+      '#.AA..#',
+      '#1A...#',
+      '#.B.*.#',
+      '#.....#',
+      '#.....#',
+      '##~~###',
+      '##~####',
+      '#.....#',
+      '#..*..#',
+      '#..E#.#',
+      '#######',
     ],
     turnstiles: [
-      { x: 10, y: 3, arms: ['S', 'W'], linkGroup: 1 },
-      { x: 4, y: 4, arms: ['N', 'E', 'W'], linkGroup: 1 },
+      { x: 3, y: 10, arms: ['N', 'E'], linkGroup: 1 },
+      { x: 4, y: 4, arms: ['N', 'S', 'W'], linkGroup: 1 },
     ],
   },
-  // Score: 196.3 | Diff: 99 | Size: 14x7 | States: 11431 | Gears: 1 | Symmetry: 87%
+  // Score: 178.3 | Diff: 99 | Size: 14x7 | States: 11431 | Gears: 1 | Symmetry: 87%
   {
     id: 'gen-gears-20-grand-clockwork',
     world: 5,
