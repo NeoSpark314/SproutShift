@@ -17,6 +17,7 @@ import {
   saveProgress,
   setWorldResumeLevel,
 } from '../storage/progress.ts';
+import { isFullscreenActive, isFullscreenSupported, toggleFullscreen } from './fullscreen.ts';
 import { ICONS, starRowHtml, starSvg } from './icons.ts';
 
 export interface GameViewCallbacks {
@@ -48,6 +49,7 @@ export class GameView {
   private restartBtn!: HTMLButtonElement;
   private switchBtn!: HTMLButtonElement;
   private skipBtn!: HTMLButtonElement;
+  private fullscreenBtn!: HTMLButtonElement | null;
   private soundBtn!: HTMLButtonElement;
   private stageWrapEl!: HTMLElement;
   private pickerHostEl!: HTMLElement;
@@ -85,7 +87,14 @@ export class GameView {
         <header class="hud-top">
           <button class="wood-btn wood-btn-round" data-ref="menuBtn" title="Menu" aria-label="Main Menu">${ICONS.menu}</button>
           <button class="wood-plaque wood-plaque-btn" data-ref="levelLabel" title="Choose Stage"></button>
-          <button class="wood-btn wood-btn-round" data-ref="soundBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
+          <div class="hud-top-actions">
+            ${
+              isFullscreenSupported()
+                ? `<button class="wood-btn wood-btn-round" data-ref="fullscreenBtn" title="Fullscreen" aria-label="Fullscreen"></button>`
+                : ''
+            }
+            <button class="wood-btn wood-btn-round" data-ref="soundBtn" title="Toggle Sound" aria-label="Toggle Sound"></button>
+          </div>
         </header>
 
         <footer class="hud-bottom">
@@ -109,8 +118,13 @@ export class GameView {
     this.restartBtn = q<HTMLButtonElement>('restartBtn');
     this.switchBtn = q<HTMLButtonElement>('switchBtn');
     this.skipBtn = q<HTMLButtonElement>('skipBtn');
+    this.fullscreenBtn = this.root.querySelector<HTMLButtonElement>('[data-ref="fullscreenBtn"]');
     this.soundBtn = q<HTMLButtonElement>('soundBtn');
     this.pickerHostEl = q('pickerHost');
+
+    this.fullscreenBtn?.addEventListener('click', () => {
+      toggleFullscreen();
+    });
 
     q<HTMLButtonElement>('menuBtn').addEventListener('click', () => {
       this.clearAdvanceTimer();
@@ -212,6 +226,13 @@ export class GameView {
     const onResize = (): void => this.renderer.resize();
     window.addEventListener('resize', onResize);
     this.cleanups.push(() => window.removeEventListener('resize', onResize));
+
+    const onFullscreenChange = (): void => {
+      this.updateHud();
+      this.renderer.resize();
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    this.cleanups.push(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
   }
 
   private startLoop(): void {
@@ -455,6 +476,13 @@ export class GameView {
           ? `<span class="replay-par-chip" title="Moves / Par">${state.moves}/${level.par}</span>`
           : '';
       this.levelLabelEl.innerHTML = `${clearedBadge}<span class="plaque-title-text">${pos}/${this.currentPack.levels.length} · ${level.name}</span>${replayPar}`;
+    }
+
+    if (this.fullscreenBtn) {
+      const fs = isFullscreenActive();
+      this.fullscreenBtn.innerHTML = fs ? ICONS.fullscreenExit : ICONS.fullscreenEnter;
+      this.fullscreenBtn.title = fs ? 'Exit Fullscreen' : 'Fullscreen';
+      this.fullscreenBtn.setAttribute('aria-label', fs ? 'Exit Fullscreen' : 'Fullscreen');
     }
 
     this.soundBtn.innerHTML = this.audio.isMuted ? ICONS.soundOff : ICONS.soundOn;

@@ -11,6 +11,7 @@ import {
   SaveData,
   saveProgress,
 } from '../storage/progress.ts';
+import { isFullscreenActive, isFullscreenSupported, toggleFullscreen } from './fullscreen.ts';
 import { ICONS, starRowHtml, starSvg } from './icons.ts';
 
 export interface MenuViewCallbacks {
@@ -93,6 +94,10 @@ export class MenuView {
     const onResize = (): void => this.resizeBgCanvas();
     window.addEventListener('resize', onResize);
     this.cleanups.push(() => window.removeEventListener('resize', onResize));
+
+    const onFullscreenChange = (): void => this.renderContent();
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    this.cleanups.push(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (this.openPickerPackId) {
@@ -396,6 +401,13 @@ export class MenuView {
               : ''
           }
           <button class="wood-btn wood-btn-round" data-action="editor" title="Level Editor" aria-label="Level Editor">${ICONS.editor}</button>
+          ${
+            isFullscreenSupported()
+              ? `<button class="wood-btn wood-btn-round" data-action="fullscreen" title="${isFullscreenActive() ? 'Exit Fullscreen' : 'Fullscreen'}" aria-label="${isFullscreenActive() ? 'Exit Fullscreen' : 'Fullscreen'}">
+                  ${isFullscreenActive() ? ICONS.fullscreenExit : ICONS.fullscreenEnter}
+                </button>`
+              : ''
+          }
           <button class="wood-btn wood-btn-round" data-action="sound" title="Toggle Sound" aria-label="Toggle Sound">
             ${this.audio.isMuted ? ICONS.soundOff : ICONS.soundOn}
           </button>
@@ -427,6 +439,8 @@ export class MenuView {
         </nav>
       </main>
 
+      <div class="menu-version" aria-hidden="true">v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.2.0'}</div>
+
       ${pickerHtml}
     `;
 
@@ -435,6 +449,10 @@ export class MenuView {
       this.clearConfirmTimer();
       const activePack = WORLD_PACKS[this.activePackIdx] ?? WORLD_PACKS[0];
       this.callbacks.onOpenEditor(this.getResumeForPack(activePack).level);
+    });
+
+    layer.querySelector('[data-action="fullscreen"]')?.addEventListener('click', () => {
+      toggleFullscreen();
     });
 
     layer.querySelector('[data-action="sound"]')?.addEventListener('click', () => {
